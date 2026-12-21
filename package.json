@@ -1,0 +1,32 @@
+{
+  "name": "deva-portfolio-manager",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Deva Profile: Discord communities, custom Discord bots, and Roblox systems showcase on Cloudflare Workers",
+  "type": "commonjs",
+  "main": "server/index.js",
+  "scripts": {
+    "dev:api": "node server/index.js",
+    "dev:web": "vite",
+    "dev": "concurrently \"npm.cmd run dev:api\" \"npm.cmd run dev:web\"",
+    "build": "vite build",
+    "preview": "vite preview",
+    "start": "node server/index.js",
+    "cf:dry-run": "npm.cmd run build && wrangler.cmd deploy --dry-run",
+    "cf:deploy": "npm.cmd run build && wrangler.cmd deploy",
+    "cf:secrets": "node scripts/sync-cf-secrets.mjs",
+    "cf:dev": "wrangler.cmd dev"
+  },
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^16.5.0",
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.4.1",
+    "concurrently": "^9.1.2",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "vite": "^6.3.5"
+  }
+}

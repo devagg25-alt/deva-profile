@@ -1,0 +1,20 @@
+{
+  "servers": [
+    {
+      "invite": "https://discord.gg/S7HpSsgRD",
+      "role": "Moderator",
+      "botIds": ["real-confess"]
+    },
+    {
+      "invite": "https://discord.gg/PdxatxGy",
+      "role": "Moderator",
+      "botIds": ["posronda-bot"]
+    },
+    {
+      "invite": "https://discord.gg/4a9T3zRWK",
+      "role": "Developer",
+      "note": "Dedicated Discord community providing Roblox assets, tools, and custom development needs."
+    }
+  ],
+  "botServerRoles": {}
+}
