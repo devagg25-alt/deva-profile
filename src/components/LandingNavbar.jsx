@@ -100,7 +100,7 @@ export default function LandingNavbar({
     <header className="site-header">
       <div className="container nav-bar">
         <a href="#overview" className="brand-mark" aria-label="Deva Profile home">
-          <img src="/logo.png" alt="" className="brand-logo" />
+          <img src="/logo.png?v=2" alt="" className="brand-logo" />
           <span>Deva Profile</span>
         </a>
 

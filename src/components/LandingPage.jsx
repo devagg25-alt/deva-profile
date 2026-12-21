@@ -637,7 +637,7 @@ export default function LandingPage() {
             <footer className="quiet-footer">
               <div className="container quiet-footer-bar">
                 <div className="footer-owner-wrap">
-                  <img src="/logo.png" alt="" className="footer-logo" />
+                  <img src="/logo.png?v=2" alt="" className="footer-logo" />
                   <span className="footer-owner">Deva Taufik Pratama</span>
                 </div>
 

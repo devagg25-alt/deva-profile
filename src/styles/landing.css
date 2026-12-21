@@ -133,7 +133,7 @@
 }
 
 .brand-logo {
-  height: 24px;
+  height: 28px;
   width: auto;
   display: block;
   flex-shrink: 0;
@@ -1034,7 +1034,7 @@
 }
 
 .footer-logo {
-  height: 16px;
+  height: 20px;
   width: auto;
   display: block;
   opacity: 0.85;
