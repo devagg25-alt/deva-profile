@@ -263,10 +263,10 @@ export default function LandingPage() {
           <section className="sheet sheet-hero" id="overview">
             <div className="container hero-center">
               <h1 className="hero-title reveal-item">
-                Discord Communities &amp; Roblox Systems
+                Always Building.
               </h1>
               <p className="hero-lead reveal-item stagger-1">
-                I'm Deva Taufik Pratama. I build software, automation, and digital communities.
+                I'm Deva. I adapt fast and build whatever is needed.
               </p>
 
               <div className="hero-ctas reveal-item stagger-2">
