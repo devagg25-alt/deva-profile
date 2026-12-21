@@ -266,7 +266,7 @@ export default function LandingPage() {
                 Discord Communities &amp; Roblox Systems
               </h1>
               <p className="hero-lead reveal-item stagger-1">
-                I'm Deva Taufik Pratama. I manage active Discord communities, build custom Discord bots, and create studio and security tools for Roblox.
+                I'm Deva Taufik Pratama. I build software, automation, and digital communities.
               </p>
 
               <div className="hero-ctas reveal-item stagger-2">
