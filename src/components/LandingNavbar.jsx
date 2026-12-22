@@ -1,19 +1,13 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { IconMenu, IconClose, IconRefresh, IconCheck } from './Icons.jsx';
+import { IconMenu, IconClose } from './Icons.jsx';
 
 const NAV_ITEMS = [
-  { id: 'overview', href: '#overview', label: 'Overview' },
-  { id: 'servers', href: '#servers', label: 'Servers' },
-  { id: 'bots', href: '#bots', label: 'Bots' },
-  { id: 'roblox', href: '#roblox', label: 'Roblox' }
+  { id: 'now', href: '#now', label: 'Now' },
+  { id: 'communities', href: '#communities', label: 'Communities' },
+  { id: 'lately', href: '#lately', label: 'Lately' }
 ];
 
-export default function LandingNavbar({
-  activeSection = 'overview',
-  refreshing = false,
-  justSynced = false,
-  onRefresh
-}) {
+export default function LandingNavbar({ activeSection = 'now' }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const triggerRef = useRef(null);
   const navContainerRef = useRef(null);
@@ -92,18 +86,12 @@ export default function LandingNavbar({
     setMenuOpen(false);
   };
 
-  const buttonLabel = refreshing
-    ? 'Syncing...'
-    : justSynced
-      ? 'Synced'
-      : 'Refresh Live';
-
   return (
     <header className="site-header">
       <div className="container nav-bar">
-        <a href="#overview" className="brand-mark" aria-label="Dev profile home">
+        <a href="#now" className="brand-mark" aria-label="Deva home">
           <img src="/logo.webp?v=3" alt="" width={28} height={28} decoding="async" className="brand-logo" />
-          <span>Dev profile</span>
+          <span>Deva</span>
         </a>
 
         <nav ref={navContainerRef} className="nav-links" aria-label="Primary navigation">
@@ -120,22 +108,6 @@ export default function LandingNavbar({
             </a>
           ))}
         </nav>
-
-        <div className="nav-actions">
-          <button
-            type="button"
-            className={`btn btn-primary ${justSynced ? 'btn-synced' : ''}`}
-            onClick={onRefresh}
-            disabled={refreshing}
-          >
-            {justSynced && !refreshing ? (
-              <IconCheck size={15} />
-            ) : (
-              <IconRefresh size={15} className={refreshing ? 'spin-icon' : ''} />
-            )}
-            <span>{buttonLabel}</span>
-          </button>
-        </div>
 
         <button
           ref={triggerRef}
@@ -168,23 +140,6 @@ export default function LandingNavbar({
               {item.label}
             </a>
           ))}
-          <button
-            type="button"
-            className={`btn btn-primary mobile-drawer-cta ${justSynced ? 'btn-synced' : ''}`}
-            disabled={refreshing}
-            tabIndex={menuOpen ? 0 : -1}
-            onClick={() => {
-              setMenuOpen(false);
-              onRefresh();
-            }}
-          >
-            {justSynced && !refreshing ? (
-              <IconCheck size={15} />
-            ) : (
-              <IconRefresh size={15} className={refreshing ? 'spin-icon' : ''} />
-            )}
-            <span>{buttonLabel}</span>
-          </button>
         </nav>
       </div>
 

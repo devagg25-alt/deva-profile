@@ -1,19 +1,17 @@
-# Dev profile
+# Deva Pratama
 
-> Personal profile of Deva Taufik Pratama. Adapting fast and building whatever is needed across Discord communities, custom Discord bots, and Roblox systems.
+> Personal note from Deva Taufik Pratama on the Discord communities I help run and a few things I have been working on lately.
 
-## Managed Discord Communities
-- Active Discord communities managed and moderated by Deva Taufik Pratama, with live member counts, online counts, and invite links displayed on the main page.
+## Communities
+- Active Discord communities where Deva helps out as a moderator or contributor, with current member counts and invite links shown on the main page.
 
-## Custom Discord Bots
-- **PosRondaBot**: Generates clean, ready-to-share community member ID cards.
-- **VIRCY AI**: Voice AI companion and music bot that joins Discord voice channels, remembers conversations, reacts to images, and plays music queues.
-- **REAL CONFESS**: Anonymous confession box supporting text confessions, replies, polls, song dedications, and Guess Who mini-games with private web-based moderation.
+## Lately
+- **PosRondaBot** (Discord): Generates clean member ID cards for Discord servers.
+- **VIRCY AI** (Discord): Voice and music companion that hangs out in Discord voice channels.
+- **REAL CONFESS** (Discord): Anonymous confession box with song dedications, polls, and mini-games.
+- **Roblox Audio Studio Uploader** (Roblox): Desktop and Android app for preparing and uploading Roblox audio in batches.
+- **Roblox Security Lab** (Roblox): Defensive security tool for Roblox creators to test and verify game safety.
 
-## Roblox Systems
-- **Roblox Audio Studio Uploader** (Windows & Android): Batch audio uploader with speed, volume safety, preview player, duplicate protection, and queue auto-renaming.
-- **Roblox Security Lab** (Windows Desktop): Authorized defensive game security and audit workbench across 15 built-in modules.
-
-## Public Contact
+## Contact
 - Email: devagg25@gmail.com
 - WhatsApp: https://wa.me/6283164415263

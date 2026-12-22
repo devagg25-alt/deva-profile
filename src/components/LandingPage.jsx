@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import GalaxyBackground from './GalaxyBackground.jsx';
 import GhostMorphBackdrop from './GhostMorphBackdrop.jsx';
 import LandingNavbar from './LandingNavbar.jsx';
 import {
   IconCheck,
+  IconChevronDown,
   IconCopy,
   IconMusic,
   IconPause,
@@ -11,7 +12,30 @@ import {
   IconShield
 } from './Icons.jsx';
 
-const SECTION_IDS = ['overview', 'servers', 'bots', 'roblox'];
+const SECTION_IDS = ['now', 'communities', 'lately'];
+
+const LATELY_NOTES = {
+  'posronda-bot': {
+    tag: 'Discord',
+    summary: 'Generates clean member ID cards for Discord servers.'
+  },
+  'vircy-ai': {
+    tag: 'Discord',
+    summary: 'Voice and music companion that hangs out in Discord voice channels.'
+  },
+  'real-confess': {
+    tag: 'Discord',
+    summary: 'Anonymous confession box with song dedications, polls, and mini-games.'
+  },
+  'roblox-audio-uploader': {
+    tag: 'Roblox',
+    summary: 'Desktop and Android app for preparing and uploading Roblox audio in batches.'
+  },
+  'roblox-security-lab': {
+    tag: 'Roblox',
+    summary: 'Defensive security tool for Roblox creators to test and verify game safety.'
+  }
+};
 
 function formatNum(value) {
   if (typeof value !== 'number' || Number.isNaN(value)) return '0';
@@ -84,24 +108,16 @@ function handleCardPointerLeave(e) {
 export default function LandingPage() {
   const [portfolio, setPortfolio] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [justSynced, setJustSynced] = useState(false);
   const [error, setError] = useState(null);
   const [motionPaused, setMotionPaused] = useState(false);
-  const [activeSection, setActiveSection] = useState('overview');
+  const [activeSection, setActiveSection] = useState('now');
+  const [expandedItemId, setExpandedItemId] = useState(null);
   const [emailCopied, setEmailCopied] = useState(false);
 
-  const syncedTimerRef = useRef(null);
   const copyTimerRef = useRef(null);
 
   const loadPortfolio = useCallback(async ({ manual = false } = {}) => {
-    if (manual) {
-      setRefreshing(true);
-      setJustSynced(false);
-      if (syncedTimerRef.current) window.clearTimeout(syncedTimerRef.current);
-    } else {
-      setLoading(true);
-    }
+    setLoading(true);
     setError(null);
 
     try {
@@ -114,28 +130,20 @@ export default function LandingPage() {
       if (!data) {
         const url = manual ? '/api/public/portfolio?refresh=1' : '/api/public/portfolio';
         const res = await fetch(url);
-        if (!res.ok) throw new Error(`Unable to load live data (HTTP ${res.status})`);
+        if (!res.ok) throw new Error(`Unable to load live updates (HTTP ${res.status})`);
         data = await res.json();
       }
       setPortfolio(data);
-      if (manual) {
-        setJustSynced(true);
-        syncedTimerRef.current = window.setTimeout(() => {
-          setJustSynced(false);
-        }, 1800);
-      }
     } catch (err) {
-      setError(err.message || 'Unable to load live Discord data.');
+      setError(err.message || 'Unable to load Discord communities right now.');
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
     loadPortfolio({ manual: false });
     return () => {
-      if (syncedTimerRef.current) window.clearTimeout(syncedTimerRef.current);
       if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
     };
   }, [loadPortfolio]);
@@ -148,7 +156,7 @@ export default function LandingPage() {
       const scrollBottom = window.scrollY + window.innerHeight;
       const docHeight = document.documentElement.scrollHeight;
       if (docHeight - scrollBottom <= 40) {
-        setActiveSection('roblox');
+        setActiveSection('lately');
         return;
       }
 
@@ -180,7 +188,6 @@ export default function LandingPage() {
     };
   }, []);
 
-  const summary = portfolio?.summary;
   const servers = portfolio?.servers || [];
   const bots = portfolio?.bots || [];
   const robloxSystems = portfolio?.robloxSystems || [];
@@ -189,7 +196,46 @@ export default function LandingPage() {
     { label: 'WhatsApp: 083164415263', url: 'https://wa.me/6283164415263', external: true }
   ];
 
-  // Choreographed IntersectionObserver reveals (re-runs once async portfolio data mounts)
+  const latelyItems = useMemo(() => {
+    const botItems = bots.map((bot) => {
+      const note = LATELY_NOTES[bot.id];
+      const presenceText = bot.guildCount > 0
+        ? `Used in ${bot.guildCount} ${bot.guildCount === 1 ? 'server' : 'servers'}`
+        : 'Available on Discord';
+      const metaLine = bot.statText ? `${presenceText} · ${bot.statText}` : presenceText;
+      return {
+        id: bot.id,
+        kind: 'bot',
+        tag: note?.tag || 'Discord',
+        name: bot.name,
+        avatarUrl: bot.avatarUrl,
+        summary: note?.summary || bot.description,
+        description: bot.description,
+        highlights: (bot.highlights || []).slice(0, 3),
+        metaLine
+      };
+    });
+
+    const robloxItems = robloxSystems.map((sys) => {
+      const note = LATELY_NOTES[sys.id];
+      const metaLine = sys.statText ? `${sys.platform} · ${sys.statText}` : sys.platform;
+      return {
+        id: sys.id,
+        kind: 'roblox',
+        icon: sys.icon,
+        tag: note?.tag || 'Roblox',
+        name: sys.name,
+        summary: note?.summary || sys.description,
+        description: sys.description,
+        highlights: (sys.highlights || []).slice(0, 3),
+        metaLine
+      };
+    });
+
+    return [...botItems, ...robloxItems];
+  }, [bots, robloxSystems]);
+
+  // Choreographed IntersectionObserver reveals (zero synchronous layout read)
   useEffect(() => {
     const elements = Array.from(document.querySelectorAll('.reveal-item'));
     if (elements.length === 0) return undefined;
@@ -218,7 +264,7 @@ export default function LandingPage() {
     }
 
     return () => observer.disconnect();
-  }, [loading, servers.length, bots.length, robloxSystems.length]);
+  }, [loading, servers.length, latelyItems.length]);
 
   const handleCopyEmail = useCallback(async (email) => {
     try {
@@ -242,6 +288,10 @@ export default function LandingPage() {
     } catch {}
   }, []);
 
+  const toggleLatelyItem = useCallback((id) => {
+    setExpandedItemId((prev) => (prev === id ? null : id));
+  }, []);
+
   return (
     <>
       <GalaxyBackground paused={motionPaused} />
@@ -250,30 +300,25 @@ export default function LandingPage() {
       <div className="landing-shell" id="top">
         <a href="#main-content" className="skip-link">Skip to main content</a>
 
-        <LandingNavbar
-          activeSection={activeSection}
-          refreshing={refreshing}
-          justSynced={justSynced}
-          onRefresh={() => loadPortfolio({ manual: true })}
-        />
+        <LandingNavbar activeSection={activeSection} />
 
         <main id="main-content">
-          {/* Section 1: Hero & Live Community Stats */}
-          <section className="sheet sheet-hero" id="overview">
+          {/* Sheet 1: Quiet Personal Intro */}
+          <section className="sheet sheet-hero" id="now">
             <div className="container hero-center">
               <h1 className="hero-title">
-                Always Building.
+                Deva Pratama.
               </h1>
               <p className="hero-lead">
-                I'm Deva. I adapt fast and build whatever is needed.
+                A quiet note on the communities I help run and a few things I have been working on lately.
               </p>
 
               <div className="hero-ctas">
-                <a href="#servers" className="btn btn-primary">
-                  View Managed Servers
+                <a href="#communities" className="btn btn-primary">
+                  Communities
                 </a>
-                <a href="#bots" className="btn btn-glass">
-                  Explore My Work
+                <a href="#lately" className="btn btn-glass">
+                  What I've been up to
                 </a>
               </div>
 
@@ -288,55 +333,22 @@ export default function LandingPage() {
                     Retry
                   </button>
                 </div>
-              ) : (
-                <div
-                  className="telemetry-bar glass-card-interactive"
-                  aria-label="Live community statistics"
-                  onPointerMove={handleCardPointerMove}
-                  onPointerLeave={handleCardPointerLeave}
-                >
-                  <span className="glass-sheen" aria-hidden="true" />
-                  <div className="telemetry-item">
-                    <span className="telemetry-num tabular">
-                      {loading ? '...' : formatNum(summary?.managedServers)}
-                    </span>
-                    <span className="telemetry-lbl">Managed Servers</span>
-                  </div>
-                  <div className="telemetry-item">
-                    <span className="telemetry-num tabular">
-                      {loading ? '...' : formatNum(summary?.totalMembers)}
-                    </span>
-                    <span className="telemetry-lbl">Total Members</span>
-                  </div>
-                  <div className="telemetry-item">
-                    <span className="telemetry-num tabular">
-                      {loading ? '...' : formatNum(summary?.onlineMembers)}
-                    </span>
-                    <span className="telemetry-lbl">Online Now</span>
-                  </div>
-                  <div className="telemetry-item">
-                    <span className="telemetry-num tabular">
-                      {loading ? '...' : formatNum(summary?.totalSystems ?? 5)}
-                    </span>
-                    <span className="telemetry-lbl">Systems Built</span>
-                  </div>
-                </div>
-              )}
+              ) : null}
             </div>
           </section>
 
-          {/* Section 2: Managed Discord Servers */}
-          <section className="sheet sheet-servers" id="servers">
+          {/* Sheet 2: Communities */}
+          <section className="sheet sheet-servers" id="communities">
             <div className="container">
               <div className="section-header-center reveal-item">
-                <h2 className="section-title">Servers I Manage</h2>
+                <h2 className="section-title">Communities</h2>
                 <p className="section-subtitle">
-                  Live Discord communities I manage and moderate, updated directly from Discord.
+                  Discord spaces I spend time helping out in.
                 </p>
               </div>
 
               {loading ? (
-                <div className="server-grid server-grid-two" role="status" aria-label="Loading live Discord servers">
+                <div className="server-grid server-grid-two" role="status" aria-label="Loading communities">
                   {[0, 1, 2, 3].map((idx) => (
                     <div key={idx} className="skeleton-card skeleton-server" aria-hidden="true" />
                   ))}
@@ -354,7 +366,7 @@ export default function LandingPage() {
                 </div>
               ) : servers.length === 0 ? (
                 <div className="inline-glass-state">
-                  No Discord servers are connected right now.
+                  No communities are listed right now.
                 </div>
               ) : (
                 <div
@@ -422,11 +434,6 @@ export default function LandingPage() {
                               <span className="live-pill tabular">
                                 {formatNum(server.memberCount)} Members
                               </span>
-                              {server.boostCount > 0 && (
-                                <span className="live-pill tabular">
-                                  {formatNum(server.boostCount)} Boosts
-                                </span>
-                              )}
                               {server.inviteUrl && (
                                 <a
                                   href={server.inviteUrl}
@@ -441,32 +448,20 @@ export default function LandingPage() {
                           </div>
 
                           {hasBots && (
-                            <div className="server-bots-block">
-                              <div className="server-bots-label">
-                                Bots by Deva
-                              </div>
-
-                              <div className="server-bot-list">
-                                {server.bots.map(bot => (
-                                  <div key={bot.id} className="server-bot-item">
-                                    <div className="server-bot-left">
-                                      <AvatarImage
-                                        src={bot.avatarUrl}
-                                        name={bot.name}
-                                        width={32}
-                                        height={32}
-                                        className="server-bot-avatar"
-                                        fallbackClassName="server-bot-avatar bot-avatar-fallback"
-                                      />
-                                      <div className="server-bot-info">
-                                        <div className="server-bot-name">{bot.name}</div>
-                                        <div className="server-bot-sub">{bot.role}</div>
-                                      </div>
-                                    </div>
-                                    <span className="creator-badge">Built by Deva</span>
-                                  </div>
-                                ))}
-                              </div>
+                            <div className="server-note-list">
+                              {server.bots.map((bot) => (
+                                <div key={bot.id} className="server-note-row">
+                                  <AvatarImage
+                                    src={bot.avatarUrl}
+                                    name={bot.name}
+                                    width={22}
+                                    height={22}
+                                    className="server-note-avatar"
+                                    fallbackClassName="server-note-avatar bot-avatar-fallback"
+                                  />
+                                  <span className="server-note-text">Running {bot.name}</span>
+                                </div>
+                              ))}
                             </div>
                           )}
                         </div>
@@ -478,20 +473,20 @@ export default function LandingPage() {
             </div>
           </section>
 
-          {/* Section 3: Custom Discord Bots */}
-          <section className="sheet sheet-bots" id="bots">
-            <div className="container bots-container">
+          {/* Sheet 3: Lately (Understated Expandable List) & Quiet Footer */}
+          <section className="sheet sheet-lately" id="lately">
+            <div className="container lately-container">
               <div className="section-header-center reveal-item">
-                <h2 className="section-title">Bots Built by Deva</h2>
+                <h2 className="section-title">Lately</h2>
                 <p className="section-subtitle">
-                  Custom Discord bots created for community chat, voice interaction, music, and member identity.
+                  A few side projects I have been tinkering with on Discord and Roblox. Click any note to read more.
                 </p>
               </div>
 
               {loading ? (
-                <div className="triad-grid" role="status" aria-label="Loading custom Discord bots">
-                  {[0, 1, 2].map((idx) => (
-                    <div key={idx} className="skeleton-card skeleton-bot" aria-hidden="true" />
+                <div className="lately-list" role="status" aria-label="Loading recent notes">
+                  {[0, 1, 2, 3, 4].map((idx) => (
+                    <div key={idx} className="skeleton-lately-row" aria-hidden="true" />
                   ))}
                 </div>
               ) : error ? (
@@ -505,146 +500,81 @@ export default function LandingPage() {
                     Retry
                   </button>
                 </div>
-              ) : bots.length === 0 ? (
+              ) : latelyItems.length === 0 ? (
                 <div className="inline-glass-state">
-                  No bots are available to display right now.
+                  Nothing added here right now.
                 </div>
               ) : (
-                <div className="triad-grid">
-                  {bots.map((bot, idx) => {
-                    const isFlagship = bot.id === 'vircy-ai';
-                    const presenceText = bot.guildCount > 0
-                      ? `Active in ${bot.guildCount} ${bot.guildCount === 1 ? 'Server' : 'Servers'}`
-                      : 'Ready to Invite';
-                    const staggerClass = `stagger-${Math.min(3, idx + 1)}`;
-
+                <div className="lately-list reveal-item stagger-1">
+                  {latelyItems.map((item) => {
+                    const isOpen = expandedItemId === item.id;
+                    const panelId = `lately-panel-${item.id}`;
                     return (
                       <article
-                        key={bot.id}
-                        className={`bot-card ${isFlagship ? 'bot-card-flagship' : 'glass-card-interactive'} reveal-item ${staggerClass}`}
-                        onPointerMove={isFlagship ? undefined : handleCardPointerMove}
-                        onPointerLeave={isFlagship ? undefined : handleCardPointerLeave}
+                        key={item.id}
+                        className={`lately-row ${isOpen ? 'is-open' : ''}`}
                       >
-                        {!isFlagship && <span className="glass-sheen" aria-hidden="true" />}
-                        <div className="card-inner">
-                          <div className="bot-card-identity">
+                        <button
+                          type="button"
+                          className="lately-trigger"
+                          aria-expanded={isOpen}
+                          aria-controls={panelId}
+                          onClick={() => toggleLatelyItem(item.id)}
+                        >
+                          {item.kind === 'bot' ? (
                             <AvatarImage
-                              src={bot.avatarUrl}
-                              name={bot.name}
-                              width={52}
-                              height={52}
-                              className="bot-avatar"
-                              fallbackClassName={`bot-avatar bot-avatar-fallback ${isFlagship ? 'bot-avatar-fallback-invert' : ''}`}
+                              src={item.avatarUrl}
+                              name={item.name}
+                              width={38}
+                              height={38}
+                              className="lately-avatar"
+                              fallbackClassName="lately-avatar bot-avatar-fallback"
                             />
-                            <div className="bot-card-title-group">
-                              <h3 className="bot-card-name">{bot.name}</h3>
-                              <div className="bot-tag">
-                                {bot.tag || bot.role}
-                              </div>
-                            </div>
-                          </div>
+                          ) : (
+                            <span className="lately-icon" aria-hidden="true">
+                              {item.icon === 'shield' ? <IconShield size={18} /> : <IconMusic size={18} />}
+                            </span>
+                          )}
 
-                          <p className="bot-desc">{bot.description}</p>
-
-                          <ul className="bot-features">
-                            {(bot.highlights || []).slice(0, 3).map(item => (
-                              <li key={item} className="bot-feature-item">
-                                <IconCheck size={15} />
-                                <span>{item}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-
-                        <div className="bot-card-foot card-inner">
-                          <div className="bot-foot-meta">
-                            <span className="bot-presence">{presenceText}</span>
-                            <span className="bot-stat tabular">{bot.statText}</span>
-                          </div>
-                          <span className={`creator-badge ${isFlagship ? 'creator-badge-invert' : ''}`}>
-                            Built by Deva
+                          <span className="lately-main">
+                            <span className="lately-title-row">
+                              <span className="lately-name">{item.name}</span>
+                              <span className="lately-kind">{item.tag}</span>
+                            </span>
+                            <span className="lately-summary">{item.summary}</span>
                           </span>
+
+                          <IconChevronDown
+                            size={16}
+                            className={`lately-chevron ${isOpen ? 'is-open' : ''}`}
+                          />
+                        </button>
+
+                        <div
+                          id={panelId}
+                          className={`lately-panel-outer ${isOpen ? 'is-open' : ''}`}
+                          aria-hidden={!isOpen}
+                        >
+                          <div className="lately-panel-inner">
+                            <p className="lately-desc">{item.description}</p>
+                            {item.highlights.length > 0 && (
+                              <ul className="lately-highlights">
+                                {item.highlights.map((point) => (
+                                  <li key={point} className="lately-highlight-item">
+                                    <IconCheck size={14} />
+                                    <span>{point}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                            {item.metaLine && (
+                              <div className="lately-meta">{item.metaLine}</div>
+                            )}
+                          </div>
                         </div>
                       </article>
                     );
                   })}
-                </div>
-              )}
-            </div>
-          </section>
-
-          {/* Section 4: Roblox Systems & Footer */}
-          <section className="sheet sheet-roblox" id="roblox">
-            <div className="container roblox-container">
-              <div className="section-header-center reveal-item">
-                <h2 className="section-title">Roblox Systems Built by Deva</h2>
-                <p className="section-subtitle">
-                  Desktop and mobile tools crafted for Roblox creators and authorized game security teams.
-                </p>
-              </div>
-
-              {loading ? (
-                <div className="roblox-grid" role="status" aria-label="Loading Roblox systems">
-                  {[0, 1].map((idx) => (
-                    <div key={idx} className="skeleton-card skeleton-roblox" aria-hidden="true" />
-                  ))}
-                </div>
-              ) : error ? (
-                <div className="inline-glass-state inline-state-error" role="alert">
-                  <span>{error}</span>
-                  <button
-                    type="button"
-                    className="btn btn-glass btn-sm"
-                    onClick={() => loadPortfolio({ manual: true })}
-                  >
-                    Retry
-                  </button>
-                </div>
-              ) : robloxSystems.length === 0 ? (
-                <div className="inline-glass-state">
-                  No Roblox systems are listed right now.
-                </div>
-              ) : (
-                <div className="roblox-grid">
-                  {robloxSystems.map((system, idx) => (
-                    <article
-                      key={system.id}
-                      className={`roblox-card glass-card-interactive reveal-item stagger-${Math.min(2, idx + 1)}`}
-                      onPointerMove={handleCardPointerMove}
-                      onPointerLeave={handleCardPointerLeave}
-                    >
-                      <span className="glass-sheen" aria-hidden="true" />
-                      <div className="card-inner">
-                        <div className="roblox-card-head">
-                          <span className="roblox-icon-badge" aria-hidden="true">
-                            {system.icon === 'shield' ? <IconShield size={22} /> : <IconMusic size={22} />}
-                          </span>
-                          <span className="roblox-platform-pill">{system.platform}</span>
-                        </div>
-
-                        <h3 className="roblox-card-name">{system.name}</h3>
-                        <div className="roblox-role">{system.role}</div>
-                        <p className="bot-desc">{system.description}</p>
-
-                        <ul className="bot-features">
-                          {(system.highlights || []).slice(0, 3).map(item => (
-                            <li key={item} className="bot-feature-item">
-                              <IconCheck size={15} />
-                              <span>{item}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-
-                      <div className="bot-card-foot card-inner">
-                        <div className="bot-foot-meta">
-                          <span className="bot-presence">{system.statusLabel}</span>
-                          <span className="bot-stat tabular">{system.statText}</span>
-                        </div>
-                        <span className="creator-badge">Built by Deva</span>
-                      </div>
-                    </article>
-                  ))}
                 </div>
               )}
             </div>
@@ -700,7 +630,7 @@ export default function LandingPage() {
                   <span>{motionPaused ? 'Play Motion' : 'Pause Motion'}</span>
                 </button>
               </div>
-              <div className="footer-wordmark" aria-hidden="true">DEVA PROFILE</div>
+              <div className="footer-wordmark" aria-hidden="true">DEVA PRATAMA</div>
             </footer>
           </section>
         </main>
