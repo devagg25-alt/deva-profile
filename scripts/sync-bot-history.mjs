@@ -74,6 +74,7 @@ async function main() {
   let confessions = [];
   let replies = [];
   let guesses = [];
+  let settings = [];
 
   if (fs.existsSync(CONFESSIONS_DB_PATH)) {
     const db = new DatabaseSync(CONFESSIONS_DB_PATH, { readOnly: true });
@@ -97,9 +98,18 @@ async function main() {
         FROM guesses
         ORDER BY id ASC
       `).all();
+
+      settings = db.prepare(`
+        SELECT guild_id, public_channel_id, last_confession_num
+        FROM settings
+      `).all();
     } finally {
       db.close();
     }
+  }
+
+  if (settings.length > 0) {
+    await postSync(syncSecret, { type: 'settings', rows: settings });
   }
 
   for (const batch of chunk(confessions, BATCH_SIZE)) {
@@ -162,7 +172,7 @@ async function main() {
   await postSync(syncSecret, { type: 'vircy', users, ktp, lovers });
 
   console.log(
-    `Synced ${confessions.length} confessions, ${replies.length} replies, ${guesses.length} guesses, ${users.length} vircy users, ${ktp.length} ktp profiles, ${lovers.length} lover pairs`
+    `Synced ${settings.length} settings, ${confessions.length} confessions, ${replies.length} replies, ${guesses.length} guesses, ${users.length} vircy users, ${ktp.length} ktp profiles, ${lovers.length} lover pairs`
   );
 }
 

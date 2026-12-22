@@ -1,5 +1,6 @@
 import managedServersConfig from '../server/config/managedServers.json';
 import metricsFallback from '../server/config/metricsFallback.json';
+import { handleDiscordInteraction } from './discordBot.mjs';
 
 const DISCORD_API_BASE = 'https://discord.com/api/v10';
 const DISCORD_USER_AGENT = 'DiscordBot (https://deva-profile.workers.dev, 1.0)';
@@ -244,6 +245,27 @@ async function handleAdminSync(request, env) {
 
   const nowIso = new Date().toISOString();
   const type = body?.type;
+
+  if (type === 'settings') {
+    const rows = Array.isArray(body?.rows) ? body.rows.slice(0, 50) : [];
+    const stmts = rows.map((r) =>
+      env.ADMIN_DB.prepare(`
+        INSERT INTO confession_settings (guild_id, public_channel_id, last_confession_num)
+        VALUES (?, ?, ?)
+        ON CONFLICT(guild_id) DO UPDATE SET
+          public_channel_id = COALESCE(excluded.public_channel_id, confession_settings.public_channel_id),
+          last_confession_num = MAX(confession_settings.last_confession_num, excluded.last_confession_num)
+      `).bind(
+        String(r.guild_id),
+        r.public_channel_id ? String(r.public_channel_id) : null,
+        Number(r.last_confession_num || 0)
+      )
+    );
+    if (stmts.length > 0) {
+      await env.ADMIN_DB.batch(stmts);
+    }
+    return adminJsonResponse({ ok: true, applied: stmts.length });
+  }
 
   if (type === 'confessions') {
     const rows = Array.isArray(body?.rows) ? body.rows.slice(0, 200) : [];
@@ -2320,6 +2342,13 @@ export default {
           return adminJsonResponse({ ok: false, error: 'Authentication required.' }, 401);
         }
         return handleAdminVircyHealth(url, env);
+      }
+
+      if (url.pathname === '/api/discord/interactions') {
+        if (request.method !== 'POST') {
+          return jsonResponse({ ok: false, error: 'Method not allowed.' }, 405, { Allow: 'POST' });
+        }
+        return handleDiscordInteraction(request, env, ctx);
       }
 
       if (url.pathname.startsWith('/api/')) {

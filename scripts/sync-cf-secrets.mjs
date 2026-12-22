@@ -65,48 +65,76 @@ function readEnvKey(filePath, targetKey) {
   return null;
 }
 
-const payload = {};
-const missing = [];
+async function fetchRealConfessPublicKey(token) {
+  const res = await fetch('https://discord.com/api/v10/applications/@me', {
+    headers: {
+      Authorization: `Bot ${token}`,
+      'User-Agent': 'DiscordBot (https://deva-profile.workers.dev, 1.0)'
+    }
+  });
+  if (!res.ok) return null;
+  const data = await res.json();
+  return typeof data?.verify_key === 'string' && data.verify_key.length === 64 ? data.verify_key : null;
+}
 
-for (const source of SECRET_SOURCES) {
-  const val = readEnvKey(source.file, source.key);
-  if (!val || val.length < source.minLen) {
-    missing.push(source.secretName);
-  } else {
-    payload[source.secretName] = val;
+async function main() {
+  const payload = {};
+  const missing = [];
+
+  for (const source of SECRET_SOURCES) {
+    const val = readEnvKey(source.file, source.key);
+    if (!val || val.length < source.minLen) {
+      missing.push(source.secretName);
+    } else {
+      payload[source.secretName] = val;
+    }
   }
+
+  if (payload.REAL_CONFESS_TOKEN) {
+    const verifyKey = await fetchRealConfessPublicKey(payload.REAL_CONFESS_TOKEN);
+    if (!verifyKey) {
+      missing.push('REAL_CONFESS_PUBLIC_KEY');
+    } else {
+      payload.REAL_CONFESS_PUBLIC_KEY = verifyKey;
+    }
+  }
+
+  if (missing.length > 0) {
+    console.error(`Missing or invalid secret values for: ${missing.join(', ')}`);
+    process.exit(1);
+  }
+
+  const appData = process.env.APPDATA;
+  if (!appData) {
+    console.error('APPDATA environment variable is not set.');
+    process.exit(1);
+  }
+
+  const wranglerJs = path.join(appData, 'npm', 'node_modules', 'wrangler', 'bin', 'wrangler.js');
+  if (!fs.existsSync(wranglerJs)) {
+    console.error(`Wrangler entrypoint not found at ${wranglerJs}`);
+    process.exit(1);
+  }
+
+  const result = spawnSync(process.execPath, [wranglerJs, 'secret', 'bulk'], {
+    cwd: projectRoot,
+    input: JSON.stringify(payload),
+    stdio: ['pipe', 'inherit', 'inherit']
+  });
+
+  if (result.error) {
+    console.error(`Failed to run wrangler secret bulk: ${result.error.message}`);
+    process.exit(1);
+  }
+
+  if (result.status !== 0) {
+    process.exit(result.status ?? 1);
+  }
+
+  console.log(`Uploaded secret keys: ${Object.keys(payload).join(', ')}`);
 }
 
-if (missing.length > 0) {
-  console.error(`Missing or invalid secret values for: ${missing.join(', ')}`);
+main().catch((err) => {
+  console.error(err instanceof Error ? err.message : String(err));
   process.exit(1);
-}
-
-const appData = process.env.APPDATA;
-if (!appData) {
-  console.error('APPDATA environment variable is not set.');
-  process.exit(1);
-}
-
-const wranglerJs = path.join(appData, 'npm', 'node_modules', 'wrangler', 'bin', 'wrangler.js');
-if (!fs.existsSync(wranglerJs)) {
-  console.error(`Wrangler entrypoint not found at ${wranglerJs}`);
-  process.exit(1);
-}
-
-const result = spawnSync(process.execPath, [wranglerJs, 'secret', 'bulk'], {
-  cwd: projectRoot,
-  input: JSON.stringify(payload),
-  stdio: ['pipe', 'inherit', 'inherit']
 });
-
-if (result.error) {
-  console.error(`Failed to run wrangler secret bulk: ${result.error.message}`);
-  process.exit(1);
-}
-
-if (result.status !== 0) {
-  process.exit(result.status ?? 1);
-}
-
-console.log(`Uploaded secret keys: ${Object.keys(payload).join(', ')}`);
