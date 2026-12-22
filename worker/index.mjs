@@ -462,6 +462,127 @@ async function handleAdminSync(request, env) {
   return adminJsonResponse({ ok: false, error: 'Unsupported sync payload type.' }, 400);
 }
 
+const USER_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
+function defaultDiscordAvatarUrl(userId) {
+  try {
+    const idx = Number((BigInt(userId) >> 22n) % 6n);
+    return `https://cdn.discordapp.com/embed/avatars/${idx}.png`;
+  } catch {
+    return 'https://cdn.discordapp.com/embed/avatars/0.png';
+  }
+}
+
+function buildUserAvatarUrl(user) {
+  if (!user || !user.id) return null;
+  if (user.avatar) {
+    const ext = String(user.avatar).startsWith('a_') ? 'gif' : 'png';
+    return `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.${ext}?size=128`;
+  }
+  return defaultDiscordAvatarUrl(user.id);
+}
+
+async function resolveDiscordUsers(rawUserIds, token, db) {
+  const resultMap = new Map();
+  const uniqueIds = Array.from(
+    new Set(
+      (Array.isArray(rawUserIds) ? rawUserIds : [])
+        .map((id) => String(id || '').trim())
+        .filter((id) => /^\d{15,22}$/.test(id))
+    )
+  );
+  if (uniqueIds.length === 0 || !db) return resultMap;
+
+  const nowMs = Date.now();
+  const placeholders = uniqueIds.map(() => '?').join(',');
+  const staleIds = [];
+
+  try {
+    const cachedRes = await db
+      .prepare(`SELECT user_id, username, global_name, avatar_url, fetched_at FROM discord_user_cache WHERE user_id IN (${placeholders})`)
+      .bind(...uniqueIds)
+      .all();
+
+    const cachedById = new Map();
+    for (const row of Array.isArray(cachedRes?.results) ? cachedRes.results : []) {
+      cachedById.set(String(row.user_id), row);
+    }
+
+    for (const uid of uniqueIds) {
+      const row = cachedById.get(uid);
+      const ageMs = row?.fetched_at ? nowMs - Date.parse(row.fetched_at) : Infinity;
+      if (row && Number.isFinite(ageMs) && ageMs < USER_CACHE_TTL_MS && row.avatar_url) {
+        resultMap.set(uid, {
+          username: row.username || null,
+          globalName: row.global_name || null,
+          avatarUrl: row.avatar_url
+        });
+      } else {
+        if (row?.avatar_url) {
+          resultMap.set(uid, {
+            username: row.username || null,
+            globalName: row.global_name || null,
+            avatarUrl: row.avatar_url
+          });
+        }
+        staleIds.push(uid);
+      }
+    }
+  } catch {
+    staleIds.push(...uniqueIds);
+  }
+
+  if (!token || staleIds.length === 0) return resultMap;
+
+  const toFetch = staleIds.slice(0, 15);
+  const fetchedEntries = await Promise.all(
+    toFetch.map(async (uid) => {
+      try {
+        const res = await discordGet(`/users/${encodeURIComponent(uid)}`, token);
+        if (res.ok && res.data && res.data.id) {
+          return {
+            userId: uid,
+            username: res.data.username || null,
+            globalName: res.data.global_name || null,
+            avatarUrl: buildUserAvatarUrl(res.data)
+          };
+        }
+      } catch {}
+      return null;
+    })
+  );
+
+  const upsertStmts = [];
+  const fetchedIso = new Date().toISOString();
+  for (const entry of fetchedEntries) {
+    if (!entry) continue;
+    resultMap.set(entry.userId, {
+      username: entry.username,
+      globalName: entry.globalName,
+      avatarUrl: entry.avatarUrl
+    });
+    upsertStmts.push(
+      db.prepare(`
+        INSERT INTO discord_user_cache (user_id, username, global_name, avatar_url, fetched_at)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(user_id) DO UPDATE SET
+          username = excluded.username,
+          global_name = excluded.global_name,
+          avatar_url = excluded.avatar_url,
+          fetched_at = excluded.fetched_at
+      `).bind(entry.userId, entry.username, entry.globalName, entry.avatarUrl, fetchedIso)
+    );
+  }
+
+  if (upsertStmts.length > 0) {
+    try {
+      await db.batch(upsertStmts);
+    } catch {}
+  }
+
+  return resultMap;
+}
+
 async function handleAdminConfessions(url, env) {
   if (!env?.ADMIN_DB) {
     return adminJsonResponse({ ok: false, error: 'Database binding ADMIN_DB is not configured.' }, 503);
@@ -529,7 +650,7 @@ async function handleAdminConfessions(url, env) {
   const rows = Array.isArray(pageRes?.results) ? pageRes.results : [];
   const ids = rows.map((r) => Number(r.id)).filter((n) => Number.isFinite(n));
 
-  const repliesByConfId = new Map();
+  const rawReplies = [];
   const guessesByConfId = new Map();
 
   if (ids.length > 0) {
@@ -549,17 +670,7 @@ async function handleAdminConfessions(url, env) {
       `).bind(...ids).all()
     ]);
 
-    for (const rep of Array.isArray(repRes?.results) ? repRes.results : []) {
-      const key = Number(rep.confession_id);
-      if (!repliesByConfId.has(key)) repliesByConfId.set(key, []);
-      repliesByConfId.get(key).push({
-        id: rep.id,
-        userId: rep.user_id,
-        userTag: rep.user_tag,
-        content: rep.content,
-        createdAt: rep.created_at
-      });
-    }
+    if (Array.isArray(repRes?.results)) rawReplies.push(...repRes.results);
 
     for (const g of Array.isArray(guessRes?.results) ? guessRes.results : []) {
       const key = Number(g.confession_id);
@@ -574,27 +685,55 @@ async function handleAdminConfessions(url, env) {
     }
   }
 
-  const items = rows.map((r) => ({
-    id: r.id,
-    confessionNumber: r.confession_number,
-    guildId: r.guild_id,
-    channelId: r.channel_id || null,
-    messageId: r.message_id || null,
-    userId: r.user_id,
-    userTag: r.user_tag,
-    userAvatar: r.user_avatar || null,
-    content: r.content,
-    isPoll: Boolean(r.is_poll),
-    songTitle: r.song_title || null,
-    songArtist: r.song_artist || null,
-    songUrl: r.song_url || null,
-    isGuessGame: Boolean(r.is_guess_game),
-    clues: [r.clue_1, r.clue_2, r.clue_3].filter(Boolean),
-    guessedBy: r.guessed_by || null,
-    createdAt: r.created_at,
-    replies: repliesByConfId.get(Number(r.id)) || [],
-    guesses: guessesByConfId.get(Number(r.id)) || []
-  }));
+  // Enrich every confession sender and reply sender with live cached Discord avatars
+  const userIdsToResolve = [
+    ...rows.map((r) => r.user_id),
+    ...rawReplies.map((rep) => rep.user_id)
+  ];
+  const botToken = isValidToken(env?.REAL_CONFESS_TOKEN) ? env.REAL_CONFESS_TOKEN.trim() : null;
+  const userProfiles = await resolveDiscordUsers(userIdsToResolve, botToken, env.ADMIN_DB);
+
+  const repliesByConfId = new Map();
+  for (const rep of rawReplies) {
+    const key = Number(rep.confession_id);
+    const liveProfile = userProfiles.get(String(rep.user_id));
+    if (!repliesByConfId.has(key)) repliesByConfId.set(key, []);
+    repliesByConfId.get(key).push({
+      id: rep.id,
+      userId: rep.user_id,
+      userTag: liveProfile?.username || rep.user_tag,
+      displayName: liveProfile?.globalName || liveProfile?.username || rep.user_tag,
+      userAvatar: liveProfile?.avatarUrl || defaultDiscordAvatarUrl(rep.user_id),
+      content: rep.content,
+      createdAt: rep.created_at
+    });
+  }
+
+  const items = rows.map((r) => {
+    const liveProfile = userProfiles.get(String(r.user_id));
+    return {
+      id: r.id,
+      confessionNumber: r.confession_number,
+      guildId: r.guild_id,
+      channelId: r.channel_id || null,
+      messageId: r.message_id || null,
+      userId: r.user_id,
+      userTag: liveProfile?.username || r.user_tag,
+      displayName: liveProfile?.globalName || liveProfile?.username || r.user_tag,
+      userAvatar: liveProfile?.avatarUrl || r.user_avatar || defaultDiscordAvatarUrl(r.user_id),
+      content: r.content,
+      isPoll: Boolean(r.is_poll),
+      songTitle: r.song_title || null,
+      songArtist: r.song_artist || null,
+      songUrl: r.song_url || null,
+      isGuessGame: Boolean(r.is_guess_game),
+      clues: [r.clue_1, r.clue_2, r.clue_3].filter(Boolean),
+      guessedBy: r.guessed_by || null,
+      createdAt: r.created_at,
+      replies: repliesByConfId.get(Number(r.id)) || [],
+      guesses: guessesByConfId.get(Number(r.id)) || []
+    };
+  });
 
   return adminJsonResponse({
     ok: true,
@@ -616,74 +755,241 @@ async function handleAdminConfessions(url, env) {
   });
 }
 
-async function handleAdminVircy(url, env) {
-  if (!env?.ADMIN_DB) {
-    return adminJsonResponse({ ok: false, error: 'Database binding ADMIN_DB is not configured.' }, 503);
+async function probeVircyNetwork(env) {
+  const token = isValidToken(env?.VIRCY_AI_TOKEN) ? env.VIRCY_AI_TOKEN.trim() : null;
+  const checkedAt = new Date().toISOString();
+
+  if (!token) {
+    return {
+      record: {
+        checkedAt,
+        status: 'unconfigured',
+        apiLatencyMs: null,
+        gatewayLatencyMs: null,
+        httpStatus: 0,
+        guildCount: 0,
+        shards: 1,
+        sessionRemaining: null,
+        sessionTotal: null,
+        error: 'VIRCY_AI_TOKEN is not configured.'
+      },
+      meta: {
+        name: 'VIRCY AI',
+        tag: null,
+        avatarUrl: null,
+        gatewayUrl: null,
+        resetAfterMs: null
+      }
+    };
   }
 
-  const rawQ = (url.searchParams.get('q') || '').trim();
-  const sort = (url.searchParams.get('sort') || 'chats').trim().toLowerCase();
-  const orderSql = sort === 'name' ? 'LOWER(COALESCE(name, user_id)) ASC' : 'chat_count DESC, user_id ASC';
+  let apiLatencyMs = null;
+  let gatewayLatencyMs = null;
+  let meRes = { ok: false, status: 0, data: null };
+  let guildsRes = { ok: false, status: 0, data: [] };
+  let gwRes = { ok: false, status: 0, data: null };
+  let errorMsg = null;
 
-  const whereSql = rawQ ? 'WHERE COALESCE(name, "") LIKE ? OR user_id LIKE ? OR notes_json LIKE ?' : '';
-  const binds = rawQ ? [`%${rawQ}%`, `%${rawQ}%`, `%${rawQ}%`] : [];
+  try {
+    const [apiResult, gwResult] = await Promise.all([
+      (async () => {
+        const t0 = Date.now();
+        const [m, g] = await Promise.all([
+          discordGet('/users/@me', token),
+          discordGet('/users/@me/guilds', token)
+        ]);
+        return { m, g, ms: Date.now() - t0 };
+      })(),
+      (async () => {
+        const t0 = Date.now();
+        const gw = await discordGet('/gateway/bot', token);
+        return { gw, ms: Date.now() - t0 };
+      })()
+    ]);
 
-  const [aggUsers, usersRes, ktpRes, loversRes, syncRow] = await Promise.all([
-    env.ADMIN_DB.prepare('SELECT COUNT(*) as uniqueUsers, COALESCE(SUM(chat_count), 0) as totalChats FROM vircy_users').first(),
-    env.ADMIN_DB.prepare(`SELECT user_id, name, notes_json, chat_count, updated_at FROM vircy_users ${whereSql} ORDER BY ${orderSql}`).bind(...binds).all(),
-    env.ADMIN_DB.prepare('SELECT user_id, nama, jenis_kelamin, domisili, status, lover, tanggal, updated_at FROM vircy_ktp ORDER BY updated_at DESC').all(),
-    env.ADMIN_DB.prepare('SELECT pair_key, user_a, user_b, raw_json, updated_at FROM vircy_lovers ORDER BY updated_at DESC').all(),
-    env.ADMIN_DB.prepare("SELECT last_synced_at FROM sync_meta WHERE bot_key = 'vircy-ai'").first()
-  ]);
+    meRes = apiResult.m;
+    guildsRes = apiResult.g;
+    apiLatencyMs = apiResult.ms;
+    gwRes = gwResult.gw;
+    gatewayLatencyMs = gwResult.ms;
+  } catch (err) {
+    errorMsg = err instanceof Error ? err.message : String(err);
+  }
 
-  const users = (Array.isArray(usersRes?.results) ? usersRes.results : []).map((u) => {
-    let notes = [];
+  const ok = Boolean(meRes.ok && gwRes.ok && !errorMsg);
+  const maxMs = Math.max(apiLatencyMs ?? 0, gatewayLatencyMs ?? 0);
+  const status = !ok ? 'error' : maxMs <= 450 ? 'stable' : maxMs <= 900 ? 'elevated' : 'degraded';
+  const httpStatus = !meRes.ok ? meRes.status : gwRes.status;
+  const guildCount = guildsRes.ok && Array.isArray(guildsRes.data) ? guildsRes.data.length : 0;
+  const shards = Number(gwRes.data?.shards || 1);
+  const sessionRemaining =
+    typeof gwRes.data?.session_start_limit?.remaining === 'number'
+      ? gwRes.data.session_start_limit.remaining
+      : null;
+  const sessionTotal =
+    typeof gwRes.data?.session_start_limit?.total === 'number'
+      ? gwRes.data.session_start_limit.total
+      : null;
+  const resetAfterMs =
+    typeof gwRes.data?.session_start_limit?.reset_after === 'number'
+      ? gwRes.data.session_start_limit.reset_after
+      : null;
+
+  if (!ok && !errorMsg) {
+    errorMsg = `Discord returned HTTP ${httpStatus}`;
+  }
+
+  const record = {
+    checkedAt,
+    status,
+    apiLatencyMs,
+    gatewayLatencyMs,
+    httpStatus,
+    guildCount,
+    shards,
+    sessionRemaining,
+    sessionTotal,
+    error: errorMsg
+  };
+
+  if (env?.ADMIN_DB) {
     try {
-      const parsed = JSON.parse(u.notes_json || '[]');
-      notes = Array.isArray(parsed) ? parsed.map(String) : [];
-    } catch {
-      notes = [];
+      await env.ADMIN_DB.prepare(`
+        INSERT INTO vircy_health_checks (
+          checked_at, status, api_latency_ms, gateway_latency_ms, http_status,
+          guild_count, shards, session_remaining, session_total, error
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).bind(
+        record.checkedAt,
+        record.status,
+        record.apiLatencyMs,
+        record.gatewayLatencyMs,
+        record.httpStatus,
+        record.guildCount,
+        record.shards,
+        record.sessionRemaining,
+        record.sessionTotal,
+        record.error
+      ).run();
+
+      await env.ADMIN_DB.prepare(`
+        DELETE FROM vircy_health_checks
+        WHERE id NOT IN (SELECT id FROM vircy_health_checks ORDER BY id DESC LIMIT 60)
+      `).run();
+    } catch {}
+  }
+
+  return {
+    record,
+    meta: {
+      name: 'VIRCY AI',
+      tag: meRes.ok && meRes.data ? formatDiscordTag(meRes.data) : null,
+      avatarUrl: meRes.ok && meRes.data ? buildAvatarUrl(meRes.data) : null,
+      gatewayUrl: gwRes.data?.url || 'wss://gateway.discord.gg',
+      resetAfterMs
     }
-    return {
-      userId: u.user_id,
-      name: u.name || 'Unnamed Member',
-      notes,
-      chatCount: Number(u.chat_count || 0),
-      updatedAt: u.updated_at || null
-    };
-  });
+  };
+}
 
-  const ktp = (Array.isArray(ktpRes?.results) ? ktpRes.results : []).map((k) => ({
-    userId: k.user_id,
-    nama: k.nama || null,
-    jenisKelamin: k.jenis_kelamin || null,
-    domisili: k.domisili || null,
-    status: k.status || null,
-    lover: k.lover || null,
-    tanggal: k.tanggal || null,
-    updatedAt: k.updated_at || null
+async function buildVircyHealthPayload(env, latestMeta = null) {
+  let rows = [];
+  if (env?.ADMIN_DB) {
+    try {
+      const res = await env.ADMIN_DB.prepare(`
+        SELECT id, checked_at, status, api_latency_ms, gateway_latency_ms, http_status,
+               guild_count, shards, session_remaining, session_total, error
+        FROM vircy_health_checks
+        ORDER BY id DESC
+        LIMIT 40
+      `).all();
+      rows = Array.isArray(res?.results) ? res.results.reverse() : [];
+    } catch {
+      rows = [];
+    }
+  }
+
+  const history = rows.map((r) => ({
+    id: r.id,
+    checkedAt: r.checked_at,
+    status: r.status,
+    apiLatencyMs: typeof r.api_latency_ms === 'number' ? r.api_latency_ms : null,
+    gatewayLatencyMs: typeof r.gateway_latency_ms === 'number' ? r.gateway_latency_ms : null,
+    httpStatus: Number(r.http_status || 0),
+    guildCount: Number(r.guild_count || 0),
+    shards: Number(r.shards || 1),
+    sessionRemaining: typeof r.session_remaining === 'number' ? r.session_remaining : null,
+    sessionTotal: typeof r.session_total === 'number' ? r.session_total : null,
+    error: r.error || null
   }));
 
-  const lovers = (Array.isArray(loversRes?.results) ? loversRes.results : []).map((l) => ({
-    pairKey: l.pair_key,
-    userA: l.user_a || null,
-    userB: l.user_b || null,
-    updatedAt: l.updated_at || null
-  }));
+  const apiSamples = history.map((h) => h.apiLatencyMs).filter((n) => typeof n === 'number');
+  const gwSamples = history.map((h) => h.gatewayLatencyMs).filter((n) => typeof n === 'number');
+  const okCount = history.filter((h) => h.status !== 'error' && h.status !== 'unconfigured').length;
 
-  return adminJsonResponse({
+  let jitterSum = 0;
+  let jitterCount = 0;
+  for (let i = 1; i < apiSamples.length; i += 1) {
+    jitterSum += Math.abs(apiSamples[i] - apiSamples[i - 1]);
+    jitterCount += 1;
+  }
+
+  const avg = (arr) => (arr.length > 0 ? Math.round(arr.reduce((a, b) => a + b, 0) / arr.length) : null);
+  const lastRow = history.length > 0 ? history[history.length - 1] : null;
+
+  return {
     ok: true,
-    stats: {
-      uniqueUsers: Number(aggUsers?.uniqueUsers || 0),
-      totalChats: Number(aggUsers?.totalChats || 0),
-      ktpCount: ktp.length,
-      loversCount: lovers.length,
-      lastSyncedAt: syncRow?.last_synced_at || null
+    current: {
+      name: latestMeta?.name || 'VIRCY AI',
+      tag: latestMeta?.tag || null,
+      avatarUrl: latestMeta?.avatarUrl || null,
+      gatewayUrl: latestMeta?.gatewayUrl || 'wss://gateway.discord.gg',
+      resetAfterMs: latestMeta?.resetAfterMs ?? null,
+      ...(lastRow || {
+        checkedAt: null,
+        status: 'unconfigured',
+        apiLatencyMs: null,
+        gatewayLatencyMs: null,
+        httpStatus: 0,
+        guildCount: 0,
+        shards: 1,
+        sessionRemaining: null,
+        sessionTotal: null,
+        error: null
+      })
     },
-    users,
-    ktp,
-    lovers
-  });
+    metrics: {
+      sampleCount: history.length,
+      uptimePct: history.length > 0 ? Math.round((okCount / history.length) * 100) : 100,
+      avgApiMs: avg(apiSamples),
+      minApiMs: apiSamples.length > 0 ? Math.min(...apiSamples) : null,
+      maxApiMs: apiSamples.length > 0 ? Math.max(...apiSamples) : null,
+      avgGatewayMs: avg(gwSamples),
+      jitterMs: jitterCount > 0 ? Math.round(jitterSum / jitterCount) : 0
+    },
+    history
+  };
+}
+
+async function handleAdminVircyHealth(url, env) {
+  const historyOnly = url.searchParams.get('historyOnly') === '1';
+  if (historyOnly) {
+    const payload = await buildVircyHealthPayload(env);
+    return adminJsonResponse(payload);
+  }
+  const probe = await probeVircyNetwork(env);
+  const payload = await buildVircyHealthPayload(env, probe.meta);
+  return adminJsonResponse(payload);
+}
+
+async function handleAdminVircyBurstProbe(env) {
+  let latestMeta = null;
+  for (let i = 0; i < 3; i += 1) {
+    const res = await probeVircyNetwork(env);
+    latestMeta = res.meta;
+    if (i < 2) await sleepMs(250);
+  }
+  const payload = await buildVircyHealthPayload(env, latestMeta);
+  return adminJsonResponse(payload);
 }
 
 async function detectAdminMonitorData(env) {
@@ -1974,7 +2280,18 @@ export default {
         return handleAdminConfessions(url, env);
       }
 
-      if (url.pathname === '/api/admin/vircy') {
+      if (url.pathname === '/api/admin/vircy/probe') {
+        if (request.method !== 'POST') {
+          return adminJsonResponse({ ok: false, error: 'Method not allowed.' }, 405, { Allow: 'POST' });
+        }
+        const authed = await isAdminAuthenticated(request, env);
+        if (!authed) {
+          return adminJsonResponse({ ok: false, error: 'Authentication required.' }, 401);
+        }
+        return handleAdminVircyBurstProbe(env);
+      }
+
+      if (url.pathname === '/api/admin/vircy/health' || url.pathname === '/api/admin/vircy') {
         if (request.method !== 'GET' && request.method !== 'HEAD') {
           return adminJsonResponse({ ok: false, error: 'Method not allowed.' }, 405, { Allow: 'GET, HEAD' });
         }
@@ -1982,7 +2299,7 @@ export default {
         if (!authed) {
           return adminJsonResponse({ ok: false, error: 'Authentication required.' }, 401);
         }
-        return handleAdminVircy(url, env);
+        return handleAdminVircyHealth(url, env);
       }
 
       if (url.pathname.startsWith('/api/')) {
