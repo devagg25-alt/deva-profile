@@ -2,10 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const projectRoot = path.resolve(__dirname, '..');
+
+const CONFESSIONS_DB_PATH = 'C:\\Users\\devai\\Downloads\\BOT DISCORD\\data\\confessions.db';
 
 const SECRET_SOURCES = [
   {
@@ -37,6 +40,12 @@ const SECRET_SOURCES = [
     file: 'C:\\Users\\devai\\Downloads\\DEVA_PORTFOLIO_MANAGER\\.env',
     key: 'SESSION_SECRET',
     minLen: 32
+  },
+  {
+    secretName: 'BOT_SYNC_SECRET',
+    file: 'C:\\Users\\devai\\Downloads\\DEVA_PORTFOLIO_MANAGER\\.env',
+    key: 'BOT_SYNC_SECRET',
+    minLen: 32
   }
 ];
 
@@ -59,6 +68,24 @@ function readEnvKey(filePath, targetKey) {
   return null;
 }
 
+function readConfessAdminLogChannelId() {
+  if (!fs.existsSync(CONFESSIONS_DB_PATH)) return null;
+  let db = null;
+  try {
+    db = new DatabaseSync(CONFESSIONS_DB_PATH, { readOnly: true });
+    const row = db
+      .prepare('SELECT admin_log_channel_id FROM settings WHERE admin_log_channel_id IS NOT NULL LIMIT 1')
+      .get();
+    return row?.admin_log_channel_id ? String(row.admin_log_channel_id).trim() : null;
+  } catch {
+    return null;
+  } finally {
+    try {
+      if (db) db.close();
+    } catch {}
+  }
+}
+
 const payload = {};
 const missing = [];
 
@@ -69,6 +96,13 @@ for (const source of SECRET_SOURCES) {
   } else {
     payload[source.secretName] = val;
   }
+}
+
+const adminLogChannelId = readConfessAdminLogChannelId();
+if (!adminLogChannelId || adminLogChannelId.length < 15) {
+  missing.push('CONFESS_ADMIN_LOG_CHANNEL_ID');
+} else {
+  payload.CONFESS_ADMIN_LOG_CHANNEL_ID = adminLogChannelId;
 }
 
 if (missing.length > 0) {

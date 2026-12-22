@@ -16,7 +16,8 @@
     "cf:deploy": "npm.cmd run build && wrangler.cmd deploy",
     "cf:secrets": "node scripts/sync-cf-secrets.mjs",
     "cf:dev": "wrangler.cmd dev",
-    "cf:tail": "wrangler.cmd tail"
+    "cf:tail": "wrangler.cmd tail",
+    "cf:sync-bots": "node scripts/sync-bot-history.mjs"
   },
   "dependencies": {
     "cookie-parser": "^1.4.7",

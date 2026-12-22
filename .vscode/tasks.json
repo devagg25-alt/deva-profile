@@ -47,6 +47,16 @@
         "panel": "dedicated"
       },
       "problemMatcher": []
+    },
+    {
+      "label": "Sync Bot History to Cloudflare D1",
+      "type": "shell",
+      "command": "npm.cmd run cf:sync-bots",
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      },
+      "problemMatcher": []
     }
   ]
 }

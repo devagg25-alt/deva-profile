@@ -218,6 +218,526 @@ async function isAdminAuthenticated(request, env) {
   return verifySessionToken(token, sessionSecret);
 }
 
+async function isSyncAuthorized(request, env) {
+  const authHeader = request.headers.get('Authorization') || '';
+  if (authHeader.startsWith('Bearer ')) {
+    const provided = authHeader.slice(7).trim();
+    const expected = typeof env?.BOT_SYNC_SECRET === 'string' ? env.BOT_SYNC_SECRET.trim() : '';
+    if (provided && expected && (await timingSafeStringEqual(provided, expected))) {
+      return true;
+    }
+  }
+  return isAdminAuthenticated(request, env);
+}
+
+async function handleAdminSync(request, env) {
+  if (!env?.ADMIN_DB) {
+    return adminJsonResponse({ ok: false, error: 'Database binding ADMIN_DB is not configured.' }, 503);
+  }
+
+  let body = null;
+  try {
+    body = await request.json();
+  } catch {
+    return adminJsonResponse({ ok: false, error: 'Invalid JSON payload.' }, 400);
+  }
+
+  const nowIso = new Date().toISOString();
+  const type = body?.type;
+
+  if (type === 'confessions') {
+    const rows = Array.isArray(body?.rows) ? body.rows.slice(0, 200) : [];
+    const stmts = rows.map((r) =>
+      env.ADMIN_DB.prepare(`
+        INSERT INTO confessions (
+          id, confession_number, guild_id, user_id, user_tag, user_avatar, content,
+          message_id, channel_id, is_poll, song_title, song_artist, song_url,
+          is_guess_game, clue_1, clue_2, clue_3, guessed_by, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          confession_number = excluded.confession_number,
+          guild_id = excluded.guild_id,
+          user_id = excluded.user_id,
+          user_tag = excluded.user_tag,
+          user_avatar = excluded.user_avatar,
+          content = excluded.content,
+          message_id = excluded.message_id,
+          channel_id = excluded.channel_id,
+          is_poll = excluded.is_poll,
+          song_title = excluded.song_title,
+          song_artist = excluded.song_artist,
+          song_url = excluded.song_url,
+          is_guess_game = excluded.is_guess_game,
+          clue_1 = excluded.clue_1,
+          clue_2 = excluded.clue_2,
+          clue_3 = excluded.clue_3,
+          guessed_by = excluded.guessed_by,
+          created_at = excluded.created_at
+      `).bind(
+        Number(r.id),
+        Number(r.confession_number || 0),
+        String(r.guild_id || ''),
+        String(r.user_id || ''),
+        String(r.user_tag || 'Unknown'),
+        r.user_avatar ? String(r.user_avatar) : null,
+        String(r.content || ''),
+        r.message_id ? String(r.message_id) : null,
+        r.channel_id ? String(r.channel_id) : null,
+        r.is_poll ? 1 : 0,
+        r.song_title ? String(r.song_title) : null,
+        r.song_artist ? String(r.song_artist) : null,
+        r.song_url ? String(r.song_url) : null,
+        r.is_guess_game && String(r.is_guess_game) !== '0' ? 1 : 0,
+        r.clue_1 ? String(r.clue_1) : null,
+        r.clue_2 ? String(r.clue_2) : null,
+        r.clue_3 ? String(r.clue_3) : null,
+        r.guessed_by ? String(r.guessed_by) : null,
+        r.created_at ? String(r.created_at) : null
+      )
+    );
+
+    if (stmts.length > 0) {
+      await env.ADMIN_DB.batch(stmts);
+    }
+    const countRow = await env.ADMIN_DB.prepare('SELECT COUNT(*) as c FROM confessions').first();
+    await env.ADMIN_DB.prepare(`
+      INSERT INTO sync_meta (bot_key, last_synced_at, row_count)
+      VALUES ('real-confess', ?, ?)
+      ON CONFLICT(bot_key) DO UPDATE SET last_synced_at = excluded.last_synced_at, row_count = excluded.row_count
+    `).bind(nowIso, Number(countRow?.c || 0)).run();
+
+    return adminJsonResponse({ ok: true, applied: stmts.length });
+  }
+
+  if (type === 'replies') {
+    const rows = Array.isArray(body?.rows) ? body.rows.slice(0, 200) : [];
+    const stmts = rows.map((r) =>
+      env.ADMIN_DB.prepare(`
+        INSERT INTO confession_replies (
+          id, confession_id, confession_number, guild_id, user_id, user_tag, content, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          confession_id = excluded.confession_id,
+          confession_number = excluded.confession_number,
+          guild_id = excluded.guild_id,
+          user_id = excluded.user_id,
+          user_tag = excluded.user_tag,
+          content = excluded.content,
+          created_at = excluded.created_at
+      `).bind(
+        Number(r.id),
+        Number(r.confession_id || 0),
+        Number(r.confession_number || 0),
+        String(r.guild_id || ''),
+        String(r.user_id || ''),
+        String(r.user_tag || 'Unknown'),
+        String(r.content || ''),
+        r.created_at ? String(r.created_at) : null
+      )
+    );
+    if (stmts.length > 0) {
+      await env.ADMIN_DB.batch(stmts);
+    }
+    return adminJsonResponse({ ok: true, applied: stmts.length });
+  }
+
+  if (type === 'guesses') {
+    const rows = Array.isArray(body?.rows) ? body.rows.slice(0, 200) : [];
+    const stmts = rows.map((r) =>
+      env.ADMIN_DB.prepare(`
+        INSERT INTO confession_guesses (
+          id, confession_id, confession_number, user_id, guessed_user_id, is_correct, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          confession_id = excluded.confession_id,
+          confession_number = excluded.confession_number,
+          user_id = excluded.user_id,
+          guessed_user_id = excluded.guessed_user_id,
+          is_correct = excluded.is_correct,
+          created_at = excluded.created_at
+      `).bind(
+        Number(r.id),
+        Number(r.confession_id || 0),
+        Number(r.confession_number || 0),
+        String(r.user_id || ''),
+        String(r.guessed_user_id || ''),
+        r.is_correct ? 1 : 0,
+        r.created_at ? String(r.created_at) : null
+      )
+    );
+    if (stmts.length > 0) {
+      await env.ADMIN_DB.batch(stmts);
+    }
+    return adminJsonResponse({ ok: true, applied: stmts.length });
+  }
+
+  if (type === 'vircy') {
+    const users = Array.isArray(body?.users) ? body.users.slice(0, 500) : [];
+    const ktp = Array.isArray(body?.ktp) ? body.ktp.slice(0, 200) : [];
+    const lovers = Array.isArray(body?.lovers) ? body.lovers.slice(0, 200) : [];
+    const stmts = [];
+
+    for (const u of users) {
+      stmts.push(
+        env.ADMIN_DB.prepare(`
+          INSERT INTO vircy_users (user_id, name, notes_json, chat_count, updated_at)
+          VALUES (?, ?, ?, ?, ?)
+          ON CONFLICT(user_id) DO UPDATE SET
+            name = excluded.name,
+            notes_json = excluded.notes_json,
+            chat_count = excluded.chat_count,
+            updated_at = excluded.updated_at
+        `).bind(
+          String(u.user_id),
+          u.name ? String(u.name) : null,
+          typeof u.notes_json === 'string' ? u.notes_json : JSON.stringify(Array.isArray(u.notes) ? u.notes : []),
+          Number(u.chat_count || 0),
+          u.updated_at ? String(u.updated_at) : nowIso
+        )
+      );
+    }
+
+    for (const k of ktp) {
+      stmts.push(
+        env.ADMIN_DB.prepare(`
+          INSERT INTO vircy_ktp (user_id, nama, jenis_kelamin, domisili, status, lover, tanggal, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(user_id) DO UPDATE SET
+            nama = excluded.nama,
+            jenis_kelamin = excluded.jenis_kelamin,
+            domisili = excluded.domisili,
+            status = excluded.status,
+            lover = excluded.lover,
+            tanggal = excluded.tanggal,
+            updated_at = excluded.updated_at
+        `).bind(
+          String(k.user_id),
+          k.nama ? String(k.nama) : null,
+          k.jenis_kelamin ? String(k.jenis_kelamin) : null,
+          k.domisili ? String(k.domisili) : null,
+          k.status ? String(k.status) : null,
+          k.lover ? String(k.lover) : null,
+          k.tanggal ? String(k.tanggal) : null,
+          k.updated_at ? String(k.updated_at) : nowIso
+        )
+      );
+    }
+
+    for (const l of lovers) {
+      stmts.push(
+        env.ADMIN_DB.prepare(`
+          INSERT INTO vircy_lovers (pair_key, user_a, user_b, raw_json, updated_at)
+          VALUES (?, ?, ?, ?, ?)
+          ON CONFLICT(pair_key) DO UPDATE SET
+            user_a = excluded.user_a,
+            user_b = excluded.user_b,
+            raw_json = excluded.raw_json,
+            updated_at = excluded.updated_at
+        `).bind(
+          String(l.pair_key),
+          l.user_a ? String(l.user_a) : null,
+          l.user_b ? String(l.user_b) : null,
+          typeof l.raw_json === 'string' ? l.raw_json : JSON.stringify(l.raw_json ?? null),
+          l.updated_at ? String(l.updated_at) : nowIso
+        )
+      );
+    }
+
+    if (stmts.length > 0) {
+      for (let i = 0; i < stmts.length; i += 100) {
+        await env.ADMIN_DB.batch(stmts.slice(i, i + 100));
+      }
+    }
+
+    const uCount = await env.ADMIN_DB.prepare('SELECT COUNT(*) as c FROM vircy_users').first();
+    await env.ADMIN_DB.prepare(`
+      INSERT INTO sync_meta (bot_key, last_synced_at, row_count)
+      VALUES ('vircy-ai', ?, ?)
+      ON CONFLICT(bot_key) DO UPDATE SET last_synced_at = excluded.last_synced_at, row_count = excluded.row_count
+    `).bind(nowIso, Number(uCount?.c || 0)).run();
+
+    return adminJsonResponse({ ok: true, applied: stmts.length });
+  }
+
+  return adminJsonResponse({ ok: false, error: 'Unsupported sync payload type.' }, 400);
+}
+
+async function handleAdminConfessions(url, env) {
+  if (!env?.ADMIN_DB) {
+    return adminJsonResponse({ ok: false, error: 'Database binding ADMIN_DB is not configured.' }, 503);
+  }
+
+  const rawQ = (url.searchParams.get('q') || '').trim();
+  const filter = (url.searchParams.get('filter') || 'all').trim().toLowerCase();
+  const rawLimit = Number(url.searchParams.get('limit') || 25);
+  const rawOffset = Number(url.searchParams.get('offset') || 0);
+  const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(Math.trunc(rawLimit), 1), 50) : 25;
+  const offset = Number.isFinite(rawOffset) ? Math.max(Math.trunc(rawOffset), 0) : 0;
+
+  const whereParts = [];
+  const binds = [];
+
+  if (filter === 'song') {
+    whereParts.push('song_title IS NOT NULL AND song_title != ""');
+  } else if (filter === 'poll') {
+    whereParts.push('is_poll = 1');
+  } else if (filter === 'guess') {
+    whereParts.push('is_guess_game = 1');
+  } else if (filter === 'text') {
+    whereParts.push('(song_title IS NULL OR song_title = "") AND is_poll = 0 AND is_guess_game = 0');
+  }
+
+  if (rawQ) {
+    const cleanNum = rawQ.replace(/^#/, '');
+    const pattern = `%${rawQ}%`;
+    if (/^\d+$/.test(cleanNum)) {
+      whereParts.push('(confession_number = ? OR user_id LIKE ? OR user_tag LIKE ? OR content LIKE ?)');
+      binds.push(Number(cleanNum), pattern, pattern, pattern);
+    } else {
+      whereParts.push('(user_tag LIKE ? OR user_id LIKE ? OR content LIKE ? OR COALESCE(song_title, "") LIKE ? OR COALESCE(song_artist, "") LIKE ?)');
+      binds.push(pattern, pattern, pattern, pattern, pattern);
+    }
+  }
+
+  const whereSql = whereParts.length > 0 ? `WHERE ${whereParts.join(' AND ')}` : '';
+
+  const [aggConf, aggReplies, aggGuesses, syncRow, countRes, pageRes] = await Promise.all([
+    env.ADMIN_DB.prepare(`
+      SELECT
+        COUNT(*) as totalConfessions,
+        SUM(CASE WHEN song_title IS NOT NULL AND song_title != '' THEN 1 ELSE 0 END) as songCount,
+        SUM(CASE WHEN is_poll = 1 THEN 1 ELSE 0 END) as pollCount,
+        SUM(CASE WHEN is_guess_game = 1 THEN 1 ELSE 0 END) as guessGameCount,
+        COUNT(DISTINCT user_id) as uniqueSenders
+      FROM confessions
+    `).first(),
+    env.ADMIN_DB.prepare('SELECT COUNT(*) as c FROM confession_replies').first(),
+    env.ADMIN_DB.prepare('SELECT COUNT(*) as total, COALESCE(SUM(is_correct), 0) as correct FROM confession_guesses').first(),
+    env.ADMIN_DB.prepare("SELECT last_synced_at FROM sync_meta WHERE bot_key = 'real-confess'").first(),
+    env.ADMIN_DB.prepare(`SELECT COUNT(*) as c FROM confessions ${whereSql}`).bind(...binds).first(),
+    env.ADMIN_DB.prepare(`
+      SELECT id, confession_number, guild_id, user_id, user_tag, user_avatar, content,
+             message_id, channel_id, is_poll, song_title, song_artist, song_url,
+             is_guess_game, clue_1, clue_2, clue_3, guessed_by, created_at
+      FROM confessions
+      ${whereSql}
+      ORDER BY confession_number DESC, id DESC
+      LIMIT ? OFFSET ?
+    `).bind(...binds, limit, offset).all()
+  ]);
+
+  const rows = Array.isArray(pageRes?.results) ? pageRes.results : [];
+  const ids = rows.map((r) => Number(r.id)).filter((n) => Number.isFinite(n));
+
+  const repliesByConfId = new Map();
+  const guessesByConfId = new Map();
+
+  if (ids.length > 0) {
+    const placeholders = ids.map(() => '?').join(',');
+    const [repRes, guessRes] = await Promise.all([
+      env.ADMIN_DB.prepare(`
+        SELECT id, confession_id, confession_number, guild_id, user_id, user_tag, content, created_at
+        FROM confession_replies
+        WHERE confession_id IN (${placeholders})
+        ORDER BY id ASC
+      `).bind(...ids).all(),
+      env.ADMIN_DB.prepare(`
+        SELECT id, confession_id, confession_number, user_id, guessed_user_id, is_correct, created_at
+        FROM confession_guesses
+        WHERE confession_id IN (${placeholders})
+        ORDER BY id ASC
+      `).bind(...ids).all()
+    ]);
+
+    for (const rep of Array.isArray(repRes?.results) ? repRes.results : []) {
+      const key = Number(rep.confession_id);
+      if (!repliesByConfId.has(key)) repliesByConfId.set(key, []);
+      repliesByConfId.get(key).push({
+        id: rep.id,
+        userId: rep.user_id,
+        userTag: rep.user_tag,
+        content: rep.content,
+        createdAt: rep.created_at
+      });
+    }
+
+    for (const g of Array.isArray(guessRes?.results) ? guessRes.results : []) {
+      const key = Number(g.confession_id);
+      if (!guessesByConfId.has(key)) guessesByConfId.set(key, []);
+      guessesByConfId.get(key).push({
+        id: g.id,
+        userId: g.user_id,
+        guessedUserId: g.guessed_user_id,
+        isCorrect: Boolean(g.is_correct),
+        createdAt: g.created_at
+      });
+    }
+  }
+
+  const items = rows.map((r) => ({
+    id: r.id,
+    confessionNumber: r.confession_number,
+    guildId: r.guild_id,
+    userId: r.user_id,
+    userTag: r.user_tag,
+    userAvatar: r.user_avatar || null,
+    content: r.content,
+    isPoll: Boolean(r.is_poll),
+    songTitle: r.song_title || null,
+    songArtist: r.song_artist || null,
+    songUrl: r.song_url || null,
+    isGuessGame: Boolean(r.is_guess_game),
+    clues: [r.clue_1, r.clue_2, r.clue_3].filter(Boolean),
+    guessedBy: r.guessed_by || null,
+    createdAt: r.created_at,
+    replies: repliesByConfId.get(Number(r.id)) || [],
+    guesses: guessesByConfId.get(Number(r.id)) || []
+  }));
+
+  return adminJsonResponse({
+    ok: true,
+    stats: {
+      totalConfessions: Number(aggConf?.totalConfessions || 0),
+      songCount: Number(aggConf?.songCount || 0),
+      pollCount: Number(aggConf?.pollCount || 0),
+      guessGameCount: Number(aggConf?.guessGameCount || 0),
+      uniqueSenders: Number(aggConf?.uniqueSenders || 0),
+      totalReplies: Number(aggReplies?.c || 0),
+      totalGuesses: Number(aggGuesses?.total || 0),
+      correctGuesses: Number(aggGuesses?.correct || 0),
+      lastSyncedAt: syncRow?.last_synced_at || null
+    },
+    items,
+    totalMatched: Number(countRes?.c || 0),
+    limit,
+    offset
+  });
+}
+
+async function handleAdminConfessionsLiveLog(env) {
+  const token = isValidToken(env?.REAL_CONFESS_TOKEN) ? env.REAL_CONFESS_TOKEN.trim() : null;
+  const channelId =
+    typeof env?.CONFESS_ADMIN_LOG_CHANNEL_ID === 'string'
+      ? env.CONFESS_ADMIN_LOG_CHANNEL_ID.trim()
+      : '';
+
+  if (!token || !channelId) {
+    return adminJsonResponse({
+      ok: true,
+      configured: false,
+      items: [],
+      fetchedAt: new Date().toISOString()
+    });
+  }
+
+  const res = await discordGet(`/channels/${encodeURIComponent(channelId)}/messages?limit=25`, token);
+  if (!res.ok || !Array.isArray(res.data)) {
+    return adminJsonResponse({
+      ok: false,
+      configured: true,
+      error: `Discord log channel returned HTTP ${res.status}.`,
+      items: [],
+      fetchedAt: new Date().toISOString()
+    }, 502);
+  }
+
+  const items = res.data.map((msg) => ({
+    id: msg.id,
+    content: msg.content || '',
+    timestamp: msg.timestamp || null,
+    author: msg.author ? { username: msg.author.username, bot: Boolean(msg.author.bot) } : null,
+    embeds: Array.isArray(msg.embeds)
+      ? msg.embeds.map((emb) => ({
+          title: emb.title || null,
+          description: emb.description || null,
+          footer: emb.footer?.text || null,
+          authorName: emb.author?.name || null,
+          timestamp: emb.timestamp || null,
+          fields: Array.isArray(emb.fields)
+            ? emb.fields.map((f) => ({ name: f.name || '', value: f.value || '' }))
+            : []
+        }))
+      : []
+  }));
+
+  return adminJsonResponse({
+    ok: true,
+    configured: true,
+    items,
+    fetchedAt: new Date().toISOString()
+  });
+}
+
+async function handleAdminVircy(url, env) {
+  if (!env?.ADMIN_DB) {
+    return adminJsonResponse({ ok: false, error: 'Database binding ADMIN_DB is not configured.' }, 503);
+  }
+
+  const rawQ = (url.searchParams.get('q') || '').trim();
+  const sort = (url.searchParams.get('sort') || 'chats').trim().toLowerCase();
+  const orderSql = sort === 'name' ? 'LOWER(COALESCE(name, user_id)) ASC' : 'chat_count DESC, user_id ASC';
+
+  const whereSql = rawQ ? 'WHERE COALESCE(name, "") LIKE ? OR user_id LIKE ? OR notes_json LIKE ?' : '';
+  const binds = rawQ ? [`%${rawQ}%`, `%${rawQ}%`, `%${rawQ}%`] : [];
+
+  const [aggUsers, usersRes, ktpRes, loversRes, syncRow] = await Promise.all([
+    env.ADMIN_DB.prepare('SELECT COUNT(*) as uniqueUsers, COALESCE(SUM(chat_count), 0) as totalChats FROM vircy_users').first(),
+    env.ADMIN_DB.prepare(`SELECT user_id, name, notes_json, chat_count, updated_at FROM vircy_users ${whereSql} ORDER BY ${orderSql}`).bind(...binds).all(),
+    env.ADMIN_DB.prepare('SELECT user_id, nama, jenis_kelamin, domisili, status, lover, tanggal, updated_at FROM vircy_ktp ORDER BY updated_at DESC').all(),
+    env.ADMIN_DB.prepare('SELECT pair_key, user_a, user_b, raw_json, updated_at FROM vircy_lovers ORDER BY updated_at DESC').all(),
+    env.ADMIN_DB.prepare("SELECT last_synced_at FROM sync_meta WHERE bot_key = 'vircy-ai'").first()
+  ]);
+
+  const users = (Array.isArray(usersRes?.results) ? usersRes.results : []).map((u) => {
+    let notes = [];
+    try {
+      const parsed = JSON.parse(u.notes_json || '[]');
+      notes = Array.isArray(parsed) ? parsed.map(String) : [];
+    } catch {
+      notes = [];
+    }
+    return {
+      userId: u.user_id,
+      name: u.name || 'Unnamed Member',
+      notes,
+      chatCount: Number(u.chat_count || 0),
+      updatedAt: u.updated_at || null
+    };
+  });
+
+  const ktp = (Array.isArray(ktpRes?.results) ? ktpRes.results : []).map((k) => ({
+    userId: k.user_id,
+    nama: k.nama || null,
+    jenisKelamin: k.jenis_kelamin || null,
+    domisili: k.domisili || null,
+    status: k.status || null,
+    lover: k.lover || null,
+    tanggal: k.tanggal || null,
+    updatedAt: k.updated_at || null
+  }));
+
+  const lovers = (Array.isArray(loversRes?.results) ? loversRes.results : []).map((l) => ({
+    pairKey: l.pair_key,
+    userA: l.user_a || null,
+    userB: l.user_b || null,
+    updatedAt: l.updated_at || null
+  }));
+
+  return adminJsonResponse({
+    ok: true,
+    stats: {
+      uniqueUsers: Number(aggUsers?.uniqueUsers || 0),
+      totalChats: Number(aggUsers?.totalChats || 0),
+      ktpCount: ktp.length,
+      loversCount: lovers.length,
+      lastSyncedAt: syncRow?.last_synced_at || null
+    },
+    users,
+    ktp,
+    lovers
+  });
+}
+
 async function detectAdminMonitorData(env) {
   const botEntries = SHOWCASE_BOTS.map((bot) => {
     const rawToken = env?.[bot.secretKey];
@@ -1482,6 +2002,50 @@ export default {
         }
         const data = await detectAdminMonitorData(env);
         return adminJsonResponse({ ok: true, ...data });
+      }
+
+      if (url.pathname === '/api/admin/sync') {
+        if (request.method !== 'POST') {
+          return adminJsonResponse({ ok: false, error: 'Method not allowed.' }, 405, { Allow: 'POST' });
+        }
+        const authorized = await isSyncAuthorized(request, env);
+        if (!authorized) {
+          return adminJsonResponse({ ok: false, error: 'Authentication required.' }, 401);
+        }
+        return handleAdminSync(request, env);
+      }
+
+      if (url.pathname === '/api/admin/confessions/live-log') {
+        if (request.method !== 'GET' && request.method !== 'HEAD') {
+          return adminJsonResponse({ ok: false, error: 'Method not allowed.' }, 405, { Allow: 'GET, HEAD' });
+        }
+        const authed = await isAdminAuthenticated(request, env);
+        if (!authed) {
+          return adminJsonResponse({ ok: false, error: 'Authentication required.' }, 401);
+        }
+        return handleAdminConfessionsLiveLog(env);
+      }
+
+      if (url.pathname === '/api/admin/confessions') {
+        if (request.method !== 'GET' && request.method !== 'HEAD') {
+          return adminJsonResponse({ ok: false, error: 'Method not allowed.' }, 405, { Allow: 'GET, HEAD' });
+        }
+        const authed = await isAdminAuthenticated(request, env);
+        if (!authed) {
+          return adminJsonResponse({ ok: false, error: 'Authentication required.' }, 401);
+        }
+        return handleAdminConfessions(url, env);
+      }
+
+      if (url.pathname === '/api/admin/vircy') {
+        if (request.method !== 'GET' && request.method !== 'HEAD') {
+          return adminJsonResponse({ ok: false, error: 'Method not allowed.' }, 405, { Allow: 'GET, HEAD' });
+        }
+        const authed = await isAdminAuthenticated(request, env);
+        if (!authed) {
+          return adminJsonResponse({ ok: false, error: 'Authentication required.' }, 401);
+        }
+        return handleAdminVircy(url, env);
       }
 
       if (url.pathname.startsWith('/api/')) {

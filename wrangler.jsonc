@@ -9,6 +9,13 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
+  "d1_databases": [
+    {
+      "binding": "ADMIN_DB",
+      "database_name": "deva-admin-db",
+      "database_id": "31496ff9-54d5-4064-98a1-3bb187e3a906"
+    }
+  ],
   "observability": {
     "enabled": true,
     "logs": {
