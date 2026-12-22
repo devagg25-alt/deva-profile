@@ -11,17 +11,32 @@ const SECRET_SOURCES = [
   {
     secretName: 'REAL_CONFESS_TOKEN',
     file: 'C:\\Users\\devai\\Downloads\\BOT DISCORD\\.env',
-    key: 'DISCORD_TOKEN'
+    key: 'DISCORD_TOKEN',
+    minLen: 25
   },
   {
     secretName: 'VIRCY_AI_TOKEN',
     file: 'C:\\Users\\devai\\.gemini\\antigravity\\scratch\\discord-gemini-bot\\.env',
-    key: 'DISCORD_TOKEN'
+    key: 'DISCORD_TOKEN',
+    minLen: 25
   },
   {
     secretName: 'POSRONDA_BOT_TOKEN',
     file: 'C:\\POS Ronda\\PosRondaBot\\.env',
-    key: 'TOKEN'
+    key: 'TOKEN',
+    minLen: 25
+  },
+  {
+    secretName: 'ADMIN_PASSWORD',
+    file: 'C:\\Users\\devai\\Downloads\\DEVA_PORTFOLIO_MANAGER\\.env',
+    key: 'ADMIN_PASSWORD',
+    minLen: 8
+  },
+  {
+    secretName: 'ADMIN_SESSION_SECRET',
+    file: 'C:\\Users\\devai\\Downloads\\DEVA_PORTFOLIO_MANAGER\\.env',
+    key: 'SESSION_SECRET',
+    minLen: 32
   }
 ];
 
@@ -49,7 +64,7 @@ const missing = [];
 
 for (const source of SECRET_SOURCES) {
   const val = readEnvKey(source.file, source.key);
-  if (!val || val.length <= 25) {
+  if (!val || val.length < source.minLen) {
     missing.push(source.secretName);
   } else {
     payload[source.secretName] = val;

@@ -15,7 +15,8 @@
     "cf:dry-run": "npm.cmd run build && wrangler.cmd deploy --dry-run",
     "cf:deploy": "npm.cmd run build && wrangler.cmd deploy",
     "cf:secrets": "node scripts/sync-cf-secrets.mjs",
-    "cf:dev": "wrangler.cmd dev"
+    "cf:dev": "wrangler.cmd dev",
+    "cf:tail": "wrangler.cmd tail"
   },
   "dependencies": {
     "cookie-parser": "^1.4.7",

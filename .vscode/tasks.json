@@ -1,0 +1,52 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Live Preview (Local Dev + Hot Reload)",
+      "type": "shell",
+      "command": "npm.cmd run dev",
+      "isBackground": true,
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Live Cloudflare Production Logs (wrangler tail)",
+      "type": "shell",
+      "command": "wrangler.cmd tail",
+      "isBackground": true,
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Local Cloudflare Worker Preview (cf:dev)",
+      "type": "shell",
+      "command": "npm.cmd run cf:dev",
+      "isBackground": true,
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Deploy to Cloudflare Workers",
+      "type": "shell",
+      "command": "npm.cmd run cf:deploy",
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      },
+      "problemMatcher": []
+    }
+  ]
+}
