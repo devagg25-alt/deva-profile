@@ -110,8 +110,7 @@ export default function AdminMonitorPage() {
   const [channelQuery, setChannelQuery] = useState('');
   const [roleQuery, setRoleQuery] = useState('');
 
-  // REAL CONFESS state
-  const [confessSubTab, setConfessSubTab] = useState('history');
+  // REAL CONFESS state (Web-Only Secret Archive)
   const [confessData, setConfessData] = useState(null);
   const [confessLoading, setConfessLoading] = useState(false);
   const [confessError, setConfessError] = useState('');
@@ -120,10 +119,6 @@ export default function AdminMonitorPage() {
   const [confessFilter, setConfessFilter] = useState('all');
   const [confessOffset, setConfessOffset] = useState(0);
   const [expandedConfessIds, setExpandedConfessIds] = useState({});
-
-  const [liveLogData, setLiveLogData] = useState(null);
-  const [liveLogLoading, setLiveLogLoading] = useState(false);
-  const [liveLogError, setLiveLogError] = useState('');
 
   // VIRCY AI state
   const [vircySubTab, setVircySubTab] = useState('memory');
@@ -149,7 +144,6 @@ export default function AdminMonitorPage() {
     setAuthenticated(false);
     setMonitorData(null);
     setConfessData(null);
-    setLiveLogData(null);
     setVircyData(null);
     setLoginError('Session expired. Please sign in again.');
   }, []);
@@ -225,31 +219,6 @@ export default function AdminMonitorPage() {
     }
   }, [confessSearchTerm, confessFilter, confessOffset, handleUnauthorized]);
 
-  const fetchLiveLog = useCallback(async () => {
-    setLiveLogLoading(true);
-    setLiveLogError('');
-    try {
-      const res = await fetch('/api/admin/confessions/live-log', {
-        method: 'GET',
-        credentials: 'same-origin',
-        cache: 'no-store'
-      });
-      if (res.status === 401) {
-        handleUnauthorized();
-        return;
-      }
-      const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.ok) {
-        throw new Error(data?.error || 'Unable to load live Discord log channel.');
-      }
-      setLiveLogData(data);
-    } catch (err) {
-      setLiveLogError(err instanceof Error ? err.message : 'Unable to load live Discord log channel.');
-    } finally {
-      setLiveLogLoading(false);
-    }
-  }, [handleUnauthorized]);
-
   const fetchVircy = useCallback(async ({ sort = vircySort } = {}) => {
     setVircyLoading(true);
     setVircyError('');
@@ -313,29 +282,27 @@ export default function AdminMonitorPage() {
   useEffect(() => {
     if (!authenticated) return;
     if (section === 'confess') {
-      if (confessSubTab === 'history') {
-        fetchConfessions({ q: confessSearchTerm, filter: confessFilter, offset: confessOffset });
-      } else if (!liveLogData && !liveLogLoading) {
-        fetchLiveLog();
-      }
+      fetchConfessions({ q: confessSearchTerm, filter: confessFilter, offset: confessOffset });
     } else if (section === 'vircy') {
       fetchVircy({ sort: vircySort });
     }
-  }, [authenticated, section, confessSubTab, confessSearchTerm, confessFilter, confessOffset, vircySort, fetchConfessions, fetchLiveLog, fetchVircy, liveLogData, liveLogLoading]);
+  }, [authenticated, section, confessSearchTerm, confessFilter, confessOffset, vircySort, fetchConfessions, fetchVircy]);
 
-  // Auto refresh only for active live surfaces
+  // Auto refresh active tab every 15s (pauses when tab hidden)
   useEffect(() => {
     if (!authenticated || !autoRefresh) return undefined;
     const id = setInterval(() => {
       if (document.hidden) return;
       if (section === 'servers') {
         fetchMonitor({ silent: true });
-      } else if (section === 'confess' && confessSubTab === 'live') {
-        fetchLiveLog();
+      } else if (section === 'confess') {
+        fetchConfessions({ q: confessSearchTerm, filter: confessFilter, offset: confessOffset });
+      } else if (section === 'vircy') {
+        fetchVircy({ sort: vircySort });
       }
-    }, 30000);
+    }, 15000);
     return () => clearInterval(id);
-  }, [authenticated, autoRefresh, section, confessSubTab, fetchMonitor, fetchLiveLog]);
+  }, [authenticated, autoRefresh, section, confessSearchTerm, confessFilter, confessOffset, vircySort, fetchMonitor, fetchConfessions, fetchVircy]);
 
   async function handleLogin(e) {
     e.preventDefault();
@@ -381,7 +348,6 @@ export default function AdminMonitorPage() {
     setAuthenticated(false);
     setMonitorData(null);
     setConfessData(null);
-    setLiveLogData(null);
     setVircyData(null);
     setSelectedServerId(null);
     setSection('servers');
@@ -425,8 +391,7 @@ export default function AdminMonitorPage() {
     if (section === 'servers') {
       fetchMonitor({ silent: true });
     } else if (section === 'confess') {
-      if (confessSubTab === 'live') fetchLiveLog();
-      else fetchConfessions({ q: confessSearchTerm, filter: confessFilter, offset: confessOffset });
+      fetchConfessions({ q: confessSearchTerm, filter: confessFilter, offset: confessOffset });
     } else if (section === 'vircy') {
       fetchVircy({ sort: vircySort });
     }
@@ -487,7 +452,7 @@ export default function AdminMonitorPage() {
     );
   }, [vircyData, vircyQuery]);
 
-  const isAnyBusy = refreshing || loadingData || confessLoading || liveLogLoading || vircyLoading;
+  const isAnyBusy = refreshing || loadingData || confessLoading || vircyLoading;
 
   if (booting) {
     return (
@@ -626,7 +591,7 @@ export default function AdminMonitorPage() {
                 onClick={() => setAutoRefresh((v) => !v)}
               >
                 <span className="admin-live-dot" aria-hidden="true" />
-                Auto 30s
+                Auto 15s
               </button>
               <button
                 type="button"
@@ -688,7 +653,7 @@ export default function AdminMonitorPage() {
                 <div className="admin-status-row">
                   <div className="admin-status-meta">
                     <span>Last scan: {formatTime(monitorData?.scannedAt)}</span>
-                    {autoRefresh ? <span>Auto refresh active (30s)</span> : null}
+                    {autoRefresh ? <span>Auto refresh active (15s)</span> : null}
                   </div>
                   <div className="admin-status-meta">
                     <span>
@@ -1263,7 +1228,8 @@ export default function AdminMonitorPage() {
               <>
                 <div className="admin-status-row">
                   <div className="admin-status-meta">
-                    <span className="admin-tag is-admin">Owner Only Secret View</span>
+                    <span className="admin-tag is-admin">Web-Only Secret Archive</span>
+                    <span className="admin-tag is-mod">Real-Time Sync</span>
                     {confessBotLive ? (
                       <span>
                         API: {confessBotLive.status} ({confessBotLive.latencyMs ?? 'N/A'} ms)
@@ -1272,7 +1238,7 @@ export default function AdminMonitorPage() {
                   </div>
                   <div className="admin-status-meta">
                     <span>
-                      Last D1 sync: {confessStats?.lastSyncedAt ? formatDateTime(confessStats.lastSyncedAt) : 'Not synced yet'}
+                      Last sync: {confessStats?.lastSyncedAt ? formatDateTime(confessStats.lastSyncedAt) : 'Not synced yet'}
                     </span>
                   </div>
                 </div>
@@ -1304,295 +1270,208 @@ export default function AdminMonitorPage() {
                   </section>
                 ) : null}
 
-                <div className="admin-sub-bar">
+                <div className="admin-toolbar">
+                  <form onSubmit={handleConfessSearchSubmit} style={{ display: 'flex', gap: 8, flex: 1, minWidth: 220, maxWidth: 420 }}>
+                    <input
+                      type="search"
+                      className="admin-search"
+                      style={{ maxWidth: 'none' }}
+                      placeholder="Search #number, sender name, user ID, or message..."
+                      value={confessQuery}
+                      onChange={(e) => setConfessQuery(e.target.value)}
+                      aria-label="Search secret confession history"
+                    />
+                    <button type="submit" className="btn btn-secondary btn-sm">
+                      Search
+                    </button>
+                  </form>
+
                   <div className="admin-filter-pills">
-                    <button
-                      type="button"
-                      className={`admin-pill-btn ${confessSubTab === 'history' ? 'is-active' : ''}`}
-                      onClick={() => setConfessSubTab('history')}
-                    >
-                      Secret History
-                    </button>
-                    <button
-                      type="button"
-                      className={`admin-pill-btn ${confessSubTab === 'live' ? 'is-active' : ''}`}
-                      onClick={() => setConfessSubTab('live')}
-                    >
-                      Live Discord Log
-                    </button>
+                    {CONFESS_FILTERS.map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        className={`admin-pill-btn ${confessFilter === f.id ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setConfessFilter(f.id);
+                          setConfessOffset(0);
+                        }}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
                   </div>
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5, color: 'var(--ink-muted)' }}>
-                    Run npm.cmd run cf:sync-bots to pull latest local DB rows
-                  </span>
                 </div>
 
-                {confessSubTab === 'history' ? (
-                  <>
-                    <div className="admin-toolbar">
-                      <form onSubmit={handleConfessSearchSubmit} style={{ display: 'flex', gap: 8, flex: 1, minWidth: 220, maxWidth: 420 }}>
-                        <input
-                          type="search"
-                          className="admin-search"
-                          style={{ maxWidth: 'none' }}
-                          placeholder="Search #number, sender name, user ID, or message..."
-                          value={confessQuery}
-                          onChange={(e) => setConfessQuery(e.target.value)}
-                          aria-label="Search secret confession history"
-                        />
-                        <button type="submit" className="btn btn-secondary btn-sm">
-                          Search
-                        </button>
-                      </form>
+                {confessError ? (
+                  <div className="admin-error-banner" role="alert">
+                    <IconShield size={16} />
+                    <span>{confessError}</span>
+                  </div>
+                ) : null}
 
-                      <div className="admin-filter-pills">
-                        {CONFESS_FILTERS.map((f) => (
-                          <button
-                            key={f.id}
-                            type="button"
-                            className={`admin-pill-btn ${confessFilter === f.id ? 'is-active' : ''}`}
-                            onClick={() => {
-                              setConfessFilter(f.id);
-                              setConfessOffset(0);
-                            }}
-                          >
-                            {f.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {confessError ? (
-                      <div className="admin-error-banner" role="alert">
-                        <IconShield size={16} />
-                        <span>{confessError}</span>
-                      </div>
-                    ) : null}
-
-                    {confessLoading && !confessData ? (
-                      <div className="admin-empty-box" role="status">
-                        <strong>Loading secret confession history...</strong>
-                        Querying Cloudflare D1 database.
-                      </div>
-                    ) : confessItems.length === 0 ? (
-                      <div className="admin-empty-box">
-                        <strong>No confessions found</strong>
-                        Try adjusting your search query or filter.
-                      </div>
-                    ) : (
-                      <>
-                        <div className="admin-confess-list">
-                          {confessItems.map((item) => {
-                            const hasDetails = item.replies.length > 0 || item.guesses.length > 0;
-                            const isExpanded = Boolean(expandedConfessIds[item.id]);
-                            const typeLabel = item.songTitle
-                              ? 'Song'
-                              : item.isPoll
-                                ? 'Poll'
-                                : item.isGuessGame
-                                  ? 'Guess Game'
-                                  : 'Confession';
-
-                            return (
-                              <article key={item.id} className="admin-confess-card">
-                                <div className="admin-confess-head">
-                                  <div className="admin-confess-meta">
-                                    <span className="admin-confess-num tabular">#{item.confessionNumber}</span>
-                                    <span className="admin-tag">{typeLabel}</span>
-                                    {item.replies.length > 0 ? (
-                                      <span className="admin-tag is-mod">{item.replies.length} replies</span>
-                                    ) : null}
-                                  </div>
-                                  <span className="admin-confess-time">{formatDateTime(item.createdAt)}</span>
-                                </div>
-
-                                <div className="admin-secret-strip">
-                                  <div className="admin-secret-sender">
-                                    <div>
-                                      <div className="admin-secret-label">Secret Sender</div>
-                                      <div className="admin-secret-tag">{item.userTag}</div>
-                                    </div>
-                                  </div>
-                                  <button
-                                    type="button"
-                                    className="admin-id-btn"
-                                    onClick={() => handleCopy(item.userId, `cu-${item.id}`)}
-                                  >
-                                    {copiedKey === `cu-${item.id}` ? <IconCheck size={12} /> : <IconCopy size={12} />}
-                                    <span>{copiedKey === `cu-${item.id}` ? 'Copied' : `UID: ${item.userId}`}</span>
-                                  </button>
-                                </div>
-
-                                <p className="admin-confess-content">{item.content}</p>
-
-                                {item.songTitle ? (
-                                  <div className="admin-confess-extra">
-                                    <strong>Song:</strong> {item.songTitle}
-                                    {item.songArtist ? ` by ${item.songArtist}` : ''}
-                                  </div>
-                                ) : null}
-
-                                {item.isGuessGame && item.clues.length > 0 ? (
-                                  <div className="admin-confess-extra">
-                                    <strong>Clues:</strong> {item.clues.join(' | ')}
-                                    {item.guessedBy ? ` | Guessed by: ${item.guessedBy}` : ''}
-                                  </div>
-                                ) : null}
-
-                                {hasDetails ? (
-                                  <div className="admin-confess-details">
-                                    <button
-                                      type="button"
-                                      className="admin-id-btn"
-                                      onClick={() => toggleExpandConfess(item.id)}
-                                      aria-expanded={isExpanded}
-                                    >
-                                      {isExpanded
-                                        ? 'Hide Replies & Guesses'
-                                        : `Show ${item.replies.length} Replies / ${item.guesses.length} Guesses`}
-                                    </button>
-
-                                    {isExpanded ? (
-                                      <div style={{ marginTop: 8 }}>
-                                        {item.replies.map((rep) => (
-                                          <div key={rep.id} className="admin-reply-item">
-                                            <div className="admin-reply-head">
-                                              <span>
-                                                Reply by {rep.userTag} (UID: {rep.userId})
-                                              </span>
-                                              <span style={{ color: 'var(--ink-muted)' }}>
-                                                {formatDateTime(rep.createdAt)}
-                                              </span>
-                                            </div>
-                                            <div className="admin-reply-text">{rep.content}</div>
-                                          </div>
-                                        ))}
-
-                                        {item.guesses.map((g) => (
-                                          <div key={g.id} className="admin-reply-item">
-                                            <div className="admin-reply-head">
-                                              <span style={{ color: g.isCorrect ? 'var(--status-online)' : 'var(--ink-secondary)' }}>
-                                                Guess: {g.isCorrect ? 'CORRECT' : 'WRONG'}
-                                              </span>
-                                              <span style={{ color: 'var(--ink-muted)' }}>
-                                                {formatDateTime(g.createdAt)}
-                                              </span>
-                                            </div>
-                                            <div className="admin-reply-text">
-                                              Guesser UID: {g.userId} guessed UID: {g.guessedUserId}
-                                            </div>
-                                          </div>
-                                        ))}
-                                      </div>
-                                    ) : null}
-                                  </div>
-                                ) : null}
-                              </article>
-                            );
-                          })}
-                        </div>
-
-                        <div className="admin-pagination">
-                          <span>
-                            Showing {confessStart} to {confessEnd} of {formatNumber(confessTotal)}
-                          </span>
-                          <div style={{ display: 'flex', gap: 8 }}>
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-sm"
-                              disabled={confessOffset === 0 || confessLoading}
-                              onClick={() => setConfessOffset((o) => Math.max(0, o - CONFESS_PAGE_SIZE))}
-                            >
-                              Previous
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-sm"
-                              disabled={confessOffset + CONFESS_PAGE_SIZE >= confessTotal || confessLoading}
-                              onClick={() => setConfessOffset((o) => o + CONFESS_PAGE_SIZE)}
-                            >
-                              Next
-                            </button>
-                          </div>
-                        </div>
-                      </>
-                    )}
-                  </>
+                {confessLoading && !confessData ? (
+                  <div className="admin-empty-box" role="status">
+                    <strong>Loading secret confession history...</strong>
+                    Querying Cloudflare D1 database.
+                  </div>
+                ) : confessItems.length === 0 ? (
+                  <div className="admin-empty-box">
+                    <strong>No confessions found</strong>
+                    Try adjusting your search query or filter.
+                  </div>
                 ) : (
                   <>
-                    <div className="admin-toolbar">
-                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--ink-muted)' }}>
-                        Latest 25 messages from private Discord admin log channel
-                        {liveLogData?.fetchedAt ? ` (fetched ${formatTime(liveLogData.fetchedAt)})` : ''}
-                      </span>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        disabled={liveLogLoading}
-                        onClick={fetchLiveLog}
-                      >
-                        <IconRefresh size={14} className={liveLogLoading ? 'spin-icon' : ''} />
-                        Refresh Live Log
-                      </button>
-                    </div>
+                    <div className="admin-confess-list">
+                      {confessItems.map((item) => {
+                        const hasDetails = item.replies.length > 0 || item.guesses.length > 0;
+                        const isExpanded = Boolean(expandedConfessIds[item.id]);
+                        const discordMsgUrl =
+                          item.guildId && item.channelId && item.messageId
+                            ? `https://discord.com/channels/${item.guildId}/${item.channelId}/${item.messageId}`
+                            : null;
+                        const typeLabel = item.songTitle
+                          ? 'Song'
+                          : item.isPoll
+                            ? 'Poll'
+                            : item.isGuessGame
+                              ? 'Guess Game'
+                              : 'Confession';
 
-                    {liveLogError ? (
-                      <div className="admin-error-banner" role="alert">
-                        <IconShield size={16} />
-                        <span>{liveLogError}</span>
-                      </div>
-                    ) : null}
-
-                    {liveLogLoading && !liveLogData ? (
-                      <div className="admin-empty-box" role="status">
-                        <strong>Reading private Discord log channel...</strong>
-                        Pulling the latest real-time secret confession logs.
-                      </div>
-                    ) : !liveLogData?.configured ? (
-                      <div className="admin-empty-box">
-                        <strong>Live log channel not configured</strong>
-                        Set CONFESS_ADMIN_LOG_CHANNEL_ID in Cloudflare Worker secrets.
-                      </div>
-                    ) : (liveLogData.items || []).length === 0 ? (
-                      <div className="admin-empty-box">
-                        <strong>No recent log messages</strong>
-                        The private admin log channel has no messages yet.
-                      </div>
-                    ) : (
-                      <div className="admin-confess-list">
-                        {(liveLogData.items || []).map((msg) => (
-                          <article key={msg.id} className="admin-confess-card">
+                        return (
+                          <article key={item.id} className="admin-confess-card">
                             <div className="admin-confess-head">
-                              <span className="admin-tag is-admin">Live Secret Log</span>
-                              <span className="admin-confess-time">{formatDateTime(msg.timestamp)}</span>
+                              <div className="admin-confess-meta">
+                                <span className="admin-confess-num tabular">#{item.confessionNumber}</span>
+                                <span className="admin-tag">{typeLabel}</span>
+                                {item.replies.length > 0 ? (
+                                  <span className="admin-tag is-mod">{item.replies.length} replies</span>
+                                ) : null}
+                              </div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                                <span className="admin-confess-time">{formatDateTime(item.createdAt)}</span>
+                                {discordMsgUrl ? (
+                                  <a
+                                    href={discordMsgUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="admin-id-btn"
+                                  >
+                                    Open in Discord
+                                  </a>
+                                ) : null}
+                              </div>
                             </div>
-                            {msg.content ? (
-                              <p className="admin-confess-content" style={{ fontSize: 13.5 }}>{msg.content}</p>
+
+                            <div className="admin-secret-strip">
+                              <div className="admin-secret-sender">
+                                <div>
+                                  <div className="admin-secret-label">Secret Sender</div>
+                                  <div className="admin-secret-tag">{item.userTag}</div>
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                className="admin-id-btn"
+                                onClick={() => handleCopy(item.userId, `cu-${item.id}`)}
+                              >
+                                {copiedKey === `cu-${item.id}` ? <IconCheck size={12} /> : <IconCopy size={12} />}
+                                <span>{copiedKey === `cu-${item.id}` ? 'Copied' : `UID: ${item.userId}`}</span>
+                              </button>
+                            </div>
+
+                            <p className="admin-confess-content">{item.content}</p>
+
+                            {item.songTitle ? (
+                              <div className="admin-confess-extra">
+                                <strong>Song:</strong> {item.songTitle}
+                                {item.songArtist ? ` by ${item.songArtist}` : ''}
+                              </div>
                             ) : null}
-                            {(msg.embeds || []).map((emb, idx) => (
-                              <div key={idx} className="admin-embed-box">
-                                {emb.title ? <div className="admin-embed-title">{emb.title}</div> : null}
-                                {emb.description ? <div className="admin-embed-desc">{emb.description}</div> : null}
-                                {emb.fields?.length > 0 ? (
-                                  <div className="admin-embed-fields">
-                                    {emb.fields.map((f, fIdx) => (
-                                      <div key={fIdx} className="admin-embed-field">
-                                        <div className="admin-embed-field-name">{f.name}</div>
-                                        <div>{f.value}</div>
+
+                            {item.isGuessGame && item.clues.length > 0 ? (
+                              <div className="admin-confess-extra">
+                                <strong>Clues:</strong> {item.clues.join(' | ')}
+                                {item.guessedBy ? ` | Guessed by: ${item.guessedBy}` : ''}
+                              </div>
+                            ) : null}
+
+                            {hasDetails ? (
+                              <div className="admin-confess-details">
+                                <button
+                                  type="button"
+                                  className="admin-id-btn"
+                                  onClick={() => toggleExpandConfess(item.id)}
+                                  aria-expanded={isExpanded}
+                                >
+                                  {isExpanded
+                                    ? 'Hide Replies & Guesses'
+                                    : `Show ${item.replies.length} Replies / ${item.guesses.length} Guesses`}
+                                </button>
+
+                                {isExpanded ? (
+                                  <div style={{ marginTop: 8 }}>
+                                    {item.replies.map((rep) => (
+                                      <div key={rep.id} className="admin-reply-item">
+                                        <div className="admin-reply-head">
+                                          <span>
+                                            Reply by {rep.userTag} (UID: {rep.userId})
+                                          </span>
+                                          <span style={{ color: 'var(--ink-muted)' }}>
+                                            {formatDateTime(rep.createdAt)}
+                                          </span>
+                                        </div>
+                                        <div className="admin-reply-text">{rep.content}</div>
+                                      </div>
+                                    ))}
+
+                                    {item.guesses.map((g) => (
+                                      <div key={g.id} className="admin-reply-item">
+                                        <div className="admin-reply-head">
+                                          <span style={{ color: g.isCorrect ? 'var(--status-online)' : 'var(--ink-secondary)' }}>
+                                            Guess: {g.isCorrect ? 'CORRECT' : 'WRONG'}
+                                          </span>
+                                          <span style={{ color: 'var(--ink-muted)' }}>
+                                            {formatDateTime(g.createdAt)}
+                                          </span>
+                                        </div>
+                                        <div className="admin-reply-text">
+                                          Guesser UID: {g.userId} guessed UID: {g.guessedUserId}
+                                        </div>
                                       </div>
                                     ))}
                                   </div>
                                 ) : null}
-                                {emb.footer ? (
-                                  <div style={{ marginTop: 8, fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--ink-muted)' }}>
-                                    {emb.footer}
-                                  </div>
-                                ) : null}
                               </div>
-                            ))}
+                            ) : null}
                           </article>
-                        ))}
+                        );
+                      })}
+                    </div>
+
+                    <div className="admin-pagination">
+                      <span>
+                        Showing {confessStart} to {confessEnd} of {formatNumber(confessTotal)}
+                      </span>
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          disabled={confessOffset === 0 || confessLoading}
+                          onClick={() => setConfessOffset((o) => Math.max(0, o - CONFESS_PAGE_SIZE))}
+                        >
+                          Previous
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          disabled={confessOffset + CONFESS_PAGE_SIZE >= confessTotal || confessLoading}
+                          onClick={() => setConfessOffset((o) => o + CONFESS_PAGE_SIZE)}
+                        >
+                          Next
+                        </button>
                       </div>
-                    )}
+                    </div>
                   </>
                 )}
               </>

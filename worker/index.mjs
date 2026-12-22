@@ -578,6 +578,8 @@ async function handleAdminConfessions(url, env) {
     id: r.id,
     confessionNumber: r.confession_number,
     guildId: r.guild_id,
+    channelId: r.channel_id || null,
+    messageId: r.message_id || null,
     userId: r.user_id,
     userTag: r.user_tag,
     userAvatar: r.user_avatar || null,
@@ -611,60 +613,6 @@ async function handleAdminConfessions(url, env) {
     totalMatched: Number(countRes?.c || 0),
     limit,
     offset
-  });
-}
-
-async function handleAdminConfessionsLiveLog(env) {
-  const token = isValidToken(env?.REAL_CONFESS_TOKEN) ? env.REAL_CONFESS_TOKEN.trim() : null;
-  const channelId =
-    typeof env?.CONFESS_ADMIN_LOG_CHANNEL_ID === 'string'
-      ? env.CONFESS_ADMIN_LOG_CHANNEL_ID.trim()
-      : '';
-
-  if (!token || !channelId) {
-    return adminJsonResponse({
-      ok: true,
-      configured: false,
-      items: [],
-      fetchedAt: new Date().toISOString()
-    });
-  }
-
-  const res = await discordGet(`/channels/${encodeURIComponent(channelId)}/messages?limit=25`, token);
-  if (!res.ok || !Array.isArray(res.data)) {
-    return adminJsonResponse({
-      ok: false,
-      configured: true,
-      error: `Discord log channel returned HTTP ${res.status}.`,
-      items: [],
-      fetchedAt: new Date().toISOString()
-    }, 502);
-  }
-
-  const items = res.data.map((msg) => ({
-    id: msg.id,
-    content: msg.content || '',
-    timestamp: msg.timestamp || null,
-    author: msg.author ? { username: msg.author.username, bot: Boolean(msg.author.bot) } : null,
-    embeds: Array.isArray(msg.embeds)
-      ? msg.embeds.map((emb) => ({
-          title: emb.title || null,
-          description: emb.description || null,
-          footer: emb.footer?.text || null,
-          authorName: emb.author?.name || null,
-          timestamp: emb.timestamp || null,
-          fields: Array.isArray(emb.fields)
-            ? emb.fields.map((f) => ({ name: f.name || '', value: f.value || '' }))
-            : []
-        }))
-      : []
-  }));
-
-  return adminJsonResponse({
-    ok: true,
-    configured: true,
-    items,
-    fetchedAt: new Date().toISOString()
   });
 }
 
@@ -2013,17 +1961,6 @@ export default {
           return adminJsonResponse({ ok: false, error: 'Authentication required.' }, 401);
         }
         return handleAdminSync(request, env);
-      }
-
-      if (url.pathname === '/api/admin/confessions/live-log') {
-        if (request.method !== 'GET' && request.method !== 'HEAD') {
-          return adminJsonResponse({ ok: false, error: 'Method not allowed.' }, 405, { Allow: 'GET, HEAD' });
-        }
-        const authed = await isAdminAuthenticated(request, env);
-        if (!authed) {
-          return adminJsonResponse({ ok: false, error: 'Authentication required.' }, 401);
-        }
-        return handleAdminConfessionsLiveLog(env);
       }
 
       if (url.pathname === '/api/admin/confessions') {
