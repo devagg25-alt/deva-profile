@@ -755,7 +755,7 @@ async function handleAdminConfessions(url, env) {
   });
 }
 
-async function probeVircyNetwork(env) {
+async function probeVircyNetwork(env, { light = false, fallbackMeta = null, fallbackGuildCount = 0, fallbackShards = 1, fallbackRemaining = null, fallbackTotal = null } = {}) {
   const token = isValidToken(env?.VIRCY_AI_TOKEN) ? env.VIRCY_AI_TOKEN.trim() : null;
   const checkedAt = new Date().toISOString();
 
@@ -791,49 +791,56 @@ async function probeVircyNetwork(env) {
   let errorMsg = null;
 
   try {
-    const [apiResult, gwResult] = await Promise.all([
-      (async () => {
-        const t0 = Date.now();
-        const [m, g] = await Promise.all([
-          discordGet('/users/@me', token),
-          discordGet('/users/@me/guilds', token)
-        ]);
-        return { m, g, ms: Date.now() - t0 };
-      })(),
-      (async () => {
-        const t0 = Date.now();
-        const gw = await discordGet('/gateway/bot', token);
-        return { gw, ms: Date.now() - t0 };
-      })()
-    ]);
+    if (light) {
+      const t0 = Date.now();
+      meRes = await discordGet('/users/@me', token);
+      apiLatencyMs = Date.now() - t0;
+      gatewayLatencyMs = apiLatencyMs;
+    } else {
+      const [apiResult, gwResult] = await Promise.all([
+        (async () => {
+          const t0 = Date.now();
+          const m = await discordGet('/users/@me', token);
+          const ms = Date.now() - t0;
+          const g = await discordGet('/users/@me/guilds', token);
+          return { m, g, ms };
+        })(),
+        (async () => {
+          const t0 = Date.now();
+          const gw = await discordGet('/gateway/bot', token);
+          return { gw, ms: Date.now() - t0 };
+        })()
+      ]);
 
-    meRes = apiResult.m;
-    guildsRes = apiResult.g;
-    apiLatencyMs = apiResult.ms;
-    gwRes = gwResult.gw;
-    gatewayLatencyMs = gwResult.ms;
+      meRes = apiResult.m;
+      guildsRes = apiResult.g;
+      apiLatencyMs = apiResult.ms;
+      gwRes = gwResult.gw;
+      gatewayLatencyMs = gwRes.ok ? gwResult.ms : null;
+    }
   } catch (err) {
     errorMsg = err instanceof Error ? err.message : String(err);
   }
 
-  const ok = Boolean(meRes.ok && gwRes.ok && !errorMsg);
+  // Bot API health is determined by /users/@me; rate-limited secondary endpoints degrade gracefully.
+  const ok = Boolean(meRes.ok && !errorMsg);
   const maxMs = Math.max(apiLatencyMs ?? 0, gatewayLatencyMs ?? 0);
   const status = !ok ? 'error' : maxMs <= 450 ? 'stable' : maxMs <= 900 ? 'elevated' : 'degraded';
-  const httpStatus = !meRes.ok ? meRes.status : gwRes.status;
-  const guildCount = guildsRes.ok && Array.isArray(guildsRes.data) ? guildsRes.data.length : 0;
-  const shards = Number(gwRes.data?.shards || 1);
+  const httpStatus = meRes.status || gwRes.status || 0;
+  const guildCount = !light && guildsRes.ok && Array.isArray(guildsRes.data) ? guildsRes.data.length : fallbackGuildCount;
+  const shards = !light && gwRes.ok ? Number(gwRes.data?.shards || 1) : fallbackShards;
   const sessionRemaining =
-    typeof gwRes.data?.session_start_limit?.remaining === 'number'
+    !light && gwRes.ok && typeof gwRes.data?.session_start_limit?.remaining === 'number'
       ? gwRes.data.session_start_limit.remaining
-      : null;
+      : fallbackRemaining;
   const sessionTotal =
-    typeof gwRes.data?.session_start_limit?.total === 'number'
+    !light && gwRes.ok && typeof gwRes.data?.session_start_limit?.total === 'number'
       ? gwRes.data.session_start_limit.total
-      : null;
+      : fallbackTotal;
   const resetAfterMs =
-    typeof gwRes.data?.session_start_limit?.reset_after === 'number'
+    !light && gwRes.ok && typeof gwRes.data?.session_start_limit?.reset_after === 'number'
       ? gwRes.data.session_start_limit.reset_after
-      : null;
+      : (fallbackMeta?.resetAfterMs ?? null);
 
   if (!ok && !errorMsg) {
     errorMsg = `Discord returned HTTP ${httpStatus}`;
@@ -883,9 +890,9 @@ async function probeVircyNetwork(env) {
     record,
     meta: {
       name: 'VIRCY AI',
-      tag: meRes.ok && meRes.data ? formatDiscordTag(meRes.data) : null,
-      avatarUrl: meRes.ok && meRes.data ? buildAvatarUrl(meRes.data) : null,
-      gatewayUrl: gwRes.data?.url || 'wss://gateway.discord.gg',
+      tag: meRes.ok && meRes.data ? formatDiscordTag(meRes.data) : (fallbackMeta?.tag || null),
+      avatarUrl: meRes.ok && meRes.data ? buildAvatarUrl(meRes.data) : (fallbackMeta?.avatarUrl || null),
+      gatewayUrl: (!light && gwRes.ok && gwRes.data?.url) || fallbackMeta?.gatewayUrl || 'wss://gateway.discord.gg',
       resetAfterMs
     }
   };
@@ -982,11 +989,24 @@ async function handleAdminVircyHealth(url, env) {
 }
 
 async function handleAdminVircyBurstProbe(env) {
-  let latestMeta = null;
-  for (let i = 0; i < 3; i += 1) {
-    const res = await probeVircyNetwork(env);
+  const first = await probeVircyNetwork(env, { light: false });
+  let latestMeta = first.meta;
+  const fallbackGuildCount = first.record.guildCount;
+  const fallbackShards = first.record.shards;
+  const fallbackRemaining = first.record.sessionRemaining;
+  const fallbackTotal = first.record.sessionTotal;
+
+  for (let i = 0; i < 2; i += 1) {
+    await sleepMs(350);
+    const res = await probeVircyNetwork(env, {
+      light: true,
+      fallbackMeta: latestMeta,
+      fallbackGuildCount,
+      fallbackShards,
+      fallbackRemaining,
+      fallbackTotal
+    });
     latestMeta = res.meta;
-    if (i < 2) await sleepMs(250);
   }
   const payload = await buildVircyHealthPayload(env, latestMeta);
   return adminJsonResponse(payload);
