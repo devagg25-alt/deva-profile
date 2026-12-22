@@ -340,6 +340,208 @@
   gap: 14px;
 }
 
+/* Rectangular Smoked-Glass Discord Account Card (Center Hero) */
+.discord-card {
+  margin-top: 36px;
+  width: 100%;
+  max-width: 560px;
+  min-height: 84px;
+  padding: 16px 20px;
+  background: var(--glass-surface);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--border-subtle);
+  border-top-color: var(--border-top-sheen);
+  box-shadow: var(--glass-rim), var(--glass-shadow);
+  border-radius: var(--radius-lg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  text-align: left;
+}
+
+.discord-card-left {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1;
+}
+
+.discord-avatar-wrap {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+}
+
+.discord-card-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  background: var(--bg-elevated);
+  display: block;
+}
+
+.discord-corner-badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #141722;
+  border: 1.5px solid rgba(255, 255, 255, 0.26);
+  color: var(--ink-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.discord-card-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.discord-card-name-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.discord-card-name {
+  font-family: var(--font-display);
+  font-size: 16.5px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--ink-primary);
+  line-height: 1.2;
+}
+
+.discord-clan-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ink-primary);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  line-height: 1.3;
+}
+
+.discord-clan-icon {
+  width: 13px;
+  height: 13px;
+  object-fit: contain;
+  display: block;
+}
+
+.discord-card-handle {
+  font-size: 13.5px;
+  color: var(--ink-secondary);
+  line-height: 1.3;
+}
+
+.discord-handle-dot {
+  margin: 0 3px;
+  color: var(--ink-muted);
+}
+
+.discord-card-actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.btn-discord-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  white-space: nowrap;
+  transition: transform 140ms var(--ease-out), background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.btn-discord-action:active {
+  transform: scale(0.97);
+}
+
+.btn-discord-action.is-copied {
+  color: var(--status-online);
+  background: var(--status-online-bg);
+  border-color: var(--status-online-border);
+}
+
+.btn-discord-open {
+  background: var(--bg-invert);
+  color: var(--ink-invert-primary);
+  border-color: var(--bg-invert);
+}
+
+.discord-card-skeleton {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+}
+
+.discord-skel-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.discord-skel-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+.discord-skel-line {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.discord-skel-line-lg {
+  width: 42%;
+}
+
+.discord-skel-line-sm {
+  width: 28%;
+  height: 10px;
+}
+
 .telemetry-bar {
   margin-top: 60px;
   width: 100%;
@@ -1485,6 +1687,25 @@
     align-items: stretch;
   }
 
+  .discord-card {
+    margin-top: 28px;
+    padding: 16px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+
+  .discord-card-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .btn-discord-action {
+    min-height: 44px;
+    width: 100%;
+  }
+
   .telemetry-bar {
     margin-top: 40px;
     padding: 20px 12px;
@@ -1718,6 +1939,15 @@
     color: var(--ink-primary);
     background: rgba(255, 255, 255, 0.12);
     border-color: rgba(255, 255, 255, 0.28);
+  }
+
+  .btn-discord-action:hover:not(.is-copied):not(.btn-discord-open) {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.34);
+  }
+
+  .btn-discord-open:hover {
+    background: var(--bg-invert-hover);
   }
 }
 

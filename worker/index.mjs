@@ -4,6 +4,7 @@ import { handleDiscordInteraction } from './discordBot.mjs';
 
 const DISCORD_API_BASE = 'https://discord.com/api/v10';
 const DISCORD_USER_AGENT = 'DiscordBot (https://deva-profile.workers.dev, 1.0)';
+const OWNER_DISCORD_ID = '740221383925039164';
 const FETCH_TIMEOUT_MS = 7000;
 
 const SECURITY_HEADERS = {
@@ -1775,8 +1776,8 @@ async function detectLiveDiscordPortfolio(env) {
     });
   }
 
-  // Step 1: Fetch all bot identities/guilds and all invite payloads concurrently.
-  const [botResults, inviteResults] = await Promise.all([
+  // Step 1: Fetch all bot identities/guilds, invite payloads, and owner profile concurrently.
+  const [botResults, inviteResults, ownerRes] = await Promise.all([
     Promise.all(
       botEntries.map(async ({ bot, token }) => {
         if (!token) {
@@ -1876,7 +1877,10 @@ async function detectLiveDiscordPortfolio(env) {
           };
         }
       })
-    )
+    ),
+    fallbackBotToken
+      ? discordGet(`/users/${OWNER_DISCORD_ID}`, fallbackBotToken).catch(() => null)
+      : Promise.resolve(null)
   ]);
 
   const botIdentities = [];
@@ -2138,11 +2142,28 @@ async function detectLiveDiscordPortfolio(env) {
   const customBots = verifiedLiveBots.length > 0 ? verifiedLiveBots.length : bots.length;
   const scannedAt = new Date().toISOString();
 
+  const ownerData = ownerRes?.ok && ownerRes.data?.id ? ownerRes.data : null;
+  const clanTag = ownerData?.clan?.identity_enabled && ownerData?.clan?.tag ? ownerData.clan.tag : null;
+  const clanBadgeUrl =
+    clanTag && ownerData?.clan?.identity_guild_id && ownerData?.clan?.badge
+      ? `https://cdn.discordapp.com/clan-badges/${ownerData.clan.identity_guild_id}/${ownerData.clan.badge}.png?size=32`
+      : null;
+  const discordProfile = {
+    id: ownerData?.id || OWNER_DISCORD_ID,
+    username: ownerData?.username || 'bivolax',
+    displayName: ownerData?.global_name || ownerData?.username || 'Deva Pratama',
+    avatarUrl: ownerData ? buildAvatarUrl(ownerData) || defaultDiscordAvatarUrl(ownerData.id) : null,
+    clanTag,
+    clanBadgeUrl,
+    profileUrl: `https://discord.com/users/${ownerData?.id || OWNER_DISCORD_ID}`
+  };
+
   const payload = {
     profile: {
       name: 'Deva Taufik Pratama',
-      handle: 'Deva Profile',
+      handle: 'Deva Pratama',
       location: 'Indonesia',
+      discord: discordProfile,
       contactLinks: [
         { label: 'devagg25@gmail.com', url: 'mailto:devagg25@gmail.com', external: false },
         { label: 'WhatsApp: 083164415263', url: 'https://wa.me/6283164415263', external: true }

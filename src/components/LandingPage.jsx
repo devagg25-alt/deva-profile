@@ -6,6 +6,7 @@ import {
   IconCheck,
   IconChevronDown,
   IconCopy,
+  IconDiscord,
   IconMusic,
   IconPause,
   IconPlay,
@@ -113,8 +114,10 @@ export default function LandingPage() {
   const [activeSection, setActiveSection] = useState('now');
   const [expandedItemId, setExpandedItemId] = useState(null);
   const [emailCopied, setEmailCopied] = useState(false);
+  const [discordCopied, setDiscordCopied] = useState(false);
 
   const copyTimerRef = useRef(null);
+  const discordCopyTimerRef = useRef(null);
 
   const loadPortfolio = useCallback(async ({ manual = false } = {}) => {
     setLoading(true);
@@ -145,6 +148,7 @@ export default function LandingPage() {
     loadPortfolio({ manual: false });
     return () => {
       if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+      if (discordCopyTimerRef.current) window.clearTimeout(discordCopyTimerRef.current);
     };
   }, [loadPortfolio]);
 
@@ -191,6 +195,15 @@ export default function LandingPage() {
   const servers = portfolio?.servers || [];
   const bots = portfolio?.bots || [];
   const robloxSystems = portfolio?.robloxSystems || [];
+  const discordAccount = portfolio?.profile?.discord || null;
+  const discordDisplay = discordAccount || {
+    username: 'bivolax',
+    displayName: 'Deva Pratama',
+    avatarUrl: null,
+    clanTag: null,
+    clanBadgeUrl: null,
+    profileUrl: 'https://discord.com/users/740221383925039164'
+  };
   const contactLinks = portfolio?.profile?.contactLinks || [
     { label: 'devagg25@gmail.com', url: 'mailto:devagg25@gmail.com', external: false },
     { label: 'WhatsApp: 083164415263', url: 'https://wa.me/6283164415263', external: true }
@@ -288,6 +301,28 @@ export default function LandingPage() {
     } catch {}
   }, []);
 
+  const handleCopyDiscord = useCallback(async (username) => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(username);
+      } else {
+        const input = document.createElement('textarea');
+        input.value = username;
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.appendChild(input);
+        input.select();
+        document.execCommand('copy');
+        document.body.removeChild(input);
+      }
+      setDiscordCopied(true);
+      if (discordCopyTimerRef.current) window.clearTimeout(discordCopyTimerRef.current);
+      discordCopyTimerRef.current = window.setTimeout(() => {
+        setDiscordCopied(false);
+      }, 1800);
+    } catch {}
+  }, []);
+
   const toggleLatelyItem = useCallback((id) => {
     setExpandedItemId((prev) => (prev === id ? null : id));
   }, []);
@@ -320,6 +355,89 @@ export default function LandingPage() {
                 <a href="#lately" className="btn btn-glass">
                   What I've been up to
                 </a>
+              </div>
+
+              <div
+                className="discord-card glass-card-interactive"
+                aria-label="Discord account"
+                onPointerMove={handleCardPointerMove}
+                onPointerLeave={handleCardPointerLeave}
+              >
+                <span className="glass-sheen" aria-hidden="true" />
+                {loading && !discordAccount ? (
+                  <div className="discord-card-skeleton" role="status" aria-label="Loading Discord account">
+                    <span className="discord-skel-avatar" aria-hidden="true" />
+                    <span className="discord-skel-lines" aria-hidden="true">
+                      <span className="discord-skel-line discord-skel-line-lg" />
+                      <span className="discord-skel-line discord-skel-line-sm" />
+                    </span>
+                  </div>
+                ) : (
+                  <>
+                    <div className="discord-card-left">
+                      <div className="discord-avatar-wrap">
+                        <AvatarImage
+                          src={discordDisplay.avatarUrl}
+                          name={discordDisplay.displayName}
+                          width={48}
+                          height={48}
+                          loading="eager"
+                          className="discord-card-avatar"
+                          fallbackClassName="discord-card-avatar bot-avatar-fallback"
+                        />
+                        <span className="discord-corner-badge" aria-hidden="true">
+                          <IconDiscord size={11} />
+                        </span>
+                      </div>
+
+                      <div className="discord-card-meta">
+                        <div className="discord-card-name-row">
+                          <span className="discord-card-name">{discordDisplay.displayName}</span>
+                          {discordDisplay.clanTag ? (
+                            <span className="discord-clan-pill">
+                              {discordDisplay.clanBadgeUrl ? (
+                                <img
+                                  src={discordDisplay.clanBadgeUrl}
+                                  alt=""
+                                  width={13}
+                                  height={13}
+                                  loading="eager"
+                                  decoding="async"
+                                  className="discord-clan-icon"
+                                  referrerPolicy="no-referrer"
+                                />
+                              ) : null}
+                              <span>{discordDisplay.clanTag}</span>
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="discord-card-handle">
+                          @{discordDisplay.username} <span className="discord-handle-dot" aria-hidden="true">·</span> Discord
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="discord-card-actions">
+                      <button
+                        type="button"
+                        className={`btn-discord-action ${discordCopied ? 'is-copied' : ''}`}
+                        aria-label={discordCopied ? 'Discord username copied' : 'Copy Discord username'}
+                        onClick={() => handleCopyDiscord(discordDisplay.username)}
+                      >
+                        {discordCopied ? <IconCheck size={14} /> : <IconCopy size={14} />}
+                        <span>{discordCopied ? 'Copied' : 'Copy'}</span>
+                      </button>
+                      <a
+                        href={discordDisplay.profileUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn-discord-action btn-discord-open"
+                      >
+                        Open
+                      </a>
+                    </div>
+                  </>
+                )}
               </div>
 
               {error ? (
