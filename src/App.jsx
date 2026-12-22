@@ -26,7 +26,7 @@ export default function App() {
         fallback={
           <div className="boot-screen" role="status" aria-live="polite">
             <div className="boot-spinner" aria-hidden="true" />
-            <span>Loading Server Monitor...</span>
+            <span>Loading Bot Command...</span>
           </div>
         }
       >
