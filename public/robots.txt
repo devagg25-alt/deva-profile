@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://deva-profile.devagg25.workers.dev/sitemap.xml

@@ -498,7 +498,7 @@ function defaultDiscordAvatarUrl(userId) {
 function buildUserAvatarUrl(user) {
   if (!user || !user.id) return null;
   if (user.avatar) {
-    const ext = String(user.avatar).startsWith('a_') ? 'gif' : 'png';
+    const ext = String(user.avatar).startsWith('a_') ? 'gif' : 'webp';
     return `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.${ext}?size=128`;
   }
   return defaultDiscordAvatarUrl(user.id);
@@ -1610,24 +1610,24 @@ function extractInviteCode(raw) {
 
 function buildAvatarUrl(user) {
   if (!user || !user.id || !user.avatar) return null;
-  const ext = user.avatar.startsWith('a_') ? 'gif' : 'png';
-  return `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.${ext}?size=256`;
+  const ext = user.avatar.startsWith('a_') ? 'gif' : 'webp';
+  return `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.${ext}?size=128`;
 }
 
 function buildGuildIconUrl(guild) {
   if (!guild || !guild.id || !guild.icon) return null;
-  const ext = guild.icon.startsWith('a_') ? 'gif' : 'png';
-  return `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.${ext}?size=512`;
+  const ext = guild.icon.startsWith('a_') ? 'gif' : 'webp';
+  return `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.${ext}?size=128`;
 }
 
 function buildGuildBannerUrl(guild) {
   if (!guild || !guild.id) return null;
   if (guild.banner) {
-    const ext = guild.banner.startsWith('a_') ? 'gif' : 'png';
-    return `https://cdn.discordapp.com/banners/${guild.id}/${guild.banner}.${ext}?size=1024`;
+    const ext = guild.banner.startsWith('a_') ? 'gif' : 'webp';
+    return `https://cdn.discordapp.com/banners/${guild.id}/${guild.banner}.${ext}?size=512`;
   }
   if (guild.splash) {
-    return `https://cdn.discordapp.com/splashes/${guild.id}/${guild.splash}.png?size=1024`;
+    return `https://cdn.discordapp.com/splashes/${guild.id}/${guild.splash}.webp?size=512`;
   }
   return null;
 }
@@ -2214,12 +2214,16 @@ export default {
         }
 
         const cacheable = !wantsRefresh && errors.length === 0;
+        const publicCacheHeader = 'public, max-age=60, s-maxage=300, stale-while-revalidate=600';
         const response = jsonResponse(payload, 200, {
-          'Cache-Control': cacheable ? 'public, max-age=30, stale-while-revalidate=60' : 'no-store'
+          'Cache-Control': cacheable ? publicCacheHeader : 'no-store'
         });
 
-        if (cacheable && cache) {
-          ctx.waitUntil(cache.put(cacheKey, response.clone()).catch(() => {}));
+        if (cache && errors.length === 0) {
+          const cachedResponse = wantsRefresh
+            ? jsonResponse(payload, 200, { 'Cache-Control': publicCacheHeader })
+            : response.clone();
+          ctx.waitUntil(cache.put(cacheKey, cachedResponse).catch(() => {}));
         }
 
         if (request.method === 'HEAD') {

@@ -34,7 +34,7 @@ function getInitials(name) {
   return Array.from(name.trim()).slice(0, 2).join('').toUpperCase() || 'DS';
 }
 
-function AvatarImage({ src, name, className, fallbackClassName }) {
+function AvatarImage({ src, name, className, fallbackClassName, width, height, loading = 'lazy' }) {
   const [imgError, setImgError] = useState(false);
 
   useEffect(() => {
@@ -53,6 +53,10 @@ function AvatarImage({ src, name, className, fallbackClassName }) {
     <img
       src={src}
       alt={name}
+      width={width}
+      height={height}
+      loading={loading}
+      decoding="async"
       className={className}
       referrerPolicy="no-referrer"
       onError={() => setImgError(true)}
@@ -101,10 +105,18 @@ export default function LandingPage() {
     setError(null);
 
     try {
-      const url = manual ? '/api/public/portfolio?refresh=1' : '/api/public/portfolio';
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`Unable to load live data (HTTP ${res.status})`);
-      const data = await res.json();
+      let data = null;
+      if (!manual && typeof window !== 'undefined' && window.__portfolioPromise) {
+        const prefetchedPromise = window.__portfolioPromise;
+        delete window.__portfolioPromise;
+        data = await prefetchedPromise;
+      }
+      if (!data) {
+        const url = manual ? '/api/public/portfolio?refresh=1' : '/api/public/portfolio';
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`Unable to load live data (HTTP ${res.status})`);
+        data = await res.json();
+      }
       setPortfolio(data);
       if (manual) {
         setJustSynced(true);
@@ -158,7 +170,7 @@ export default function LandingPage() {
       }
     };
 
-    computeActive();
+    if (window.scrollY > 0) computeActive();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll, { passive: true });
     return () => {
@@ -181,19 +193,6 @@ export default function LandingPage() {
   useEffect(() => {
     const elements = Array.from(document.querySelectorAll('.reveal-item'));
     if (elements.length === 0) return undefined;
-
-    const revealInOrAboveView = () => {
-      const vh = window.innerHeight || 900;
-      for (const el of elements) {
-        if (el.classList.contains('is-visible')) continue;
-        const rect = el.getBoundingClientRect();
-        if (rect.top < vh * 0.96) {
-          el.classList.add('is-visible');
-        }
-      }
-    };
-
-    revealInOrAboveView();
 
     if (typeof window.IntersectionObserver === 'undefined') {
       for (const el of elements) el.classList.add('is-visible');
@@ -262,14 +261,14 @@ export default function LandingPage() {
           {/* Section 1: Hero & Live Community Stats */}
           <section className="sheet sheet-hero" id="overview">
             <div className="container hero-center">
-              <h1 className="hero-title reveal-item">
+              <h1 className="hero-title">
                 Always Building.
               </h1>
-              <p className="hero-lead reveal-item stagger-1">
+              <p className="hero-lead">
                 I'm Deva. I adapt fast and build whatever is needed.
               </p>
 
-              <div className="hero-ctas reveal-item stagger-2">
+              <div className="hero-ctas">
                 <a href="#servers" className="btn btn-primary">
                   View Managed Servers
                 </a>
@@ -279,7 +278,7 @@ export default function LandingPage() {
               </div>
 
               {error ? (
-                <div className="telemetry-error reveal-item stagger-3" role="alert">
+                <div className="telemetry-error" role="alert">
                   <span>{error}</span>
                   <button
                     type="button"
@@ -291,7 +290,7 @@ export default function LandingPage() {
                 </div>
               ) : (
                 <div
-                  className="telemetry-bar glass-card-interactive reveal-item stagger-3"
+                  className="telemetry-bar glass-card-interactive"
                   aria-label="Live community statistics"
                   onPointerMove={handleCardPointerMove}
                   onPointerLeave={handleCardPointerLeave}
@@ -337,8 +336,10 @@ export default function LandingPage() {
               </div>
 
               {loading ? (
-                <div className="inline-glass-state" role="status">
-                  Loading live Discord servers...
+                <div className="server-grid server-grid-two" role="status" aria-label="Loading live Discord servers">
+                  {[0, 1, 2, 3].map((idx) => (
+                    <div key={idx} className="skeleton-card skeleton-server" aria-hidden="true" />
+                  ))}
                 </div>
               ) : error ? (
                 <div className="inline-glass-state inline-state-error" role="alert">
@@ -382,6 +383,10 @@ export default function LandingPage() {
                             <img
                               src={coverImage}
                               alt=""
+                              width={server.bannerUrl ? 440 : 128}
+                              height={server.bannerUrl ? 80 : 128}
+                              loading="lazy"
+                              decoding="async"
                               className={server.bannerUrl ? 'server-cover-img' : 'server-cover-blur'}
                               referrerPolicy="no-referrer"
                             />
@@ -394,6 +399,8 @@ export default function LandingPage() {
                             <AvatarImage
                               src={server.iconUrl}
                               name={server.name}
+                              width={56}
+                              height={56}
                               className="server-avatar"
                               fallbackClassName="server-avatar server-avatar-fallback"
                             />
@@ -446,6 +453,8 @@ export default function LandingPage() {
                                       <AvatarImage
                                         src={bot.avatarUrl}
                                         name={bot.name}
+                                        width={32}
+                                        height={32}
                                         className="server-bot-avatar"
                                         fallbackClassName="server-bot-avatar bot-avatar-fallback"
                                       />
@@ -480,8 +489,10 @@ export default function LandingPage() {
               </div>
 
               {loading ? (
-                <div className="inline-glass-state" role="status">
-                  Loading custom Discord bots...
+                <div className="triad-grid" role="status" aria-label="Loading custom Discord bots">
+                  {[0, 1, 2].map((idx) => (
+                    <div key={idx} className="skeleton-card skeleton-bot" aria-hidden="true" />
+                  ))}
                 </div>
               ) : error ? (
                 <div className="inline-glass-state inline-state-error" role="alert">
@@ -520,6 +531,8 @@ export default function LandingPage() {
                             <AvatarImage
                               src={bot.avatarUrl}
                               name={bot.name}
+                              width={52}
+                              height={52}
                               className="bot-avatar"
                               fallbackClassName={`bot-avatar bot-avatar-fallback ${isFlagship ? 'bot-avatar-fallback-invert' : ''}`}
                             />
@@ -571,8 +584,10 @@ export default function LandingPage() {
               </div>
 
               {loading ? (
-                <div className="inline-glass-state" role="status">
-                  Loading Roblox systems...
+                <div className="roblox-grid" role="status" aria-label="Loading Roblox systems">
+                  {[0, 1].map((idx) => (
+                    <div key={idx} className="skeleton-card skeleton-roblox" aria-hidden="true" />
+                  ))}
                 </div>
               ) : error ? (
                 <div className="inline-glass-state inline-state-error" role="alert">
@@ -637,7 +652,7 @@ export default function LandingPage() {
             <footer className="quiet-footer">
               <div className="container quiet-footer-bar">
                 <div className="footer-owner-wrap">
-                  <img src="/logo.png?v=2" alt="" className="footer-logo" />
+                  <img src="/logo.webp?v=3" alt="" width={20} height={20} loading="lazy" decoding="async" className="footer-logo" />
                   <span className="footer-owner">Deva Taufik Pratama</span>
                 </div>
 

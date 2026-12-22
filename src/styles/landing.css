@@ -8,6 +8,15 @@
   display: block;
   pointer-events: none;
   z-index: 0;
+  background:
+    radial-gradient(ellipse 68% 38% at 52% 46%, rgba(155, 170, 215, 0.12) 0%, rgba(90, 108, 165, 0.06) 42%, transparent 74%),
+    radial-gradient(ellipse 46% 30% at 62% 34%, rgba(215, 225, 250, 0.075) 0%, rgba(145, 162, 210, 0.03) 48%, transparent 76%),
+    radial-gradient(circle at 72% 22%, rgba(155, 170, 215, 0.09) 0%, transparent 40%),
+    radial-gradient(circle at 26% 62%, rgba(90, 108, 165, 0.075) 0%, transparent 44%),
+    radial-gradient(circle at 16% 20%, rgba(155, 170, 215, 0.05) 0%, transparent 28%),
+    radial-gradient(circle at 84% 78%, rgba(90, 108, 165, 0.055) 0%, transparent 34%),
+    radial-gradient(ellipse 85% 85% at 50% 50%, transparent 35%, rgba(5, 6, 10, 0.55) 100%),
+    #05060A;
 }
 
 /* Ghostly Morphing Helmet Backdrop (Screen-blended over galaxy sky) */
@@ -50,7 +59,7 @@
   height: 100%;
   object-fit: contain;
   opacity: 0;
-  will-change: opacity, mask-image, -webkit-mask-image;
+  will-change: opacity;
 }
 
 .ghost-scan-wave {
@@ -134,7 +143,7 @@
 
 .brand-logo {
   height: 28px;
-  width: auto;
+  width: 28px;
   display: block;
   flex-shrink: 0;
 }
@@ -414,6 +423,13 @@
   font-size: 15.5px;
   line-height: 1.55;
   color: var(--ink-secondary);
+}
+
+.sheet-servers,
+.sheet-bots,
+.sheet-roblox {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 900px;
 }
 
 /* Lembar 2: Compact Managed Discord Servers Grid */
@@ -1035,7 +1051,7 @@
 
 .footer-logo {
   height: 20px;
-  width: auto;
+  width: 20px;
   display: block;
   opacity: 0.85;
   flex-shrink: 0;
@@ -1114,13 +1130,32 @@
   white-space: nowrap;
 }
 
+.skeleton-card {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  background: var(--glass-surface);
+  min-height: 290px;
+  box-shadow: var(--glass-rim);
+}
+
+.skeleton-bot {
+  min-height: 360px;
+}
+
+.skeleton-roblox {
+  min-height: 340px;
+}
+
 /* Responsive Breakpoints (3 states: desktop >1080, tablet 681-1080, phone <=680) */
 @media (max-width: 1080px) {
   .container {
     padding: 0 24px;
   }
 
-  .sheet-hero,
+  .sheet-hero {
+    min-height: calc(100svh - 72px);
+  }
+
   .sheet-servers,
   .sheet-bots,
   .sheet-roblox {
@@ -1170,6 +1205,14 @@
 }
 
 @media (max-width: 680px) {
+  :root {
+    --glass-blur: blur(8px);
+  }
+
+  .server-cover-blur {
+    filter: blur(12px) saturate(0.84) brightness(0.62);
+  }
+
   .container {
     padding: 0 18px;
   }

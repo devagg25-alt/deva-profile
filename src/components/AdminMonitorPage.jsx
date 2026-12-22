@@ -117,8 +117,11 @@ function UserAvatar({ src, name, size = 'md' }) {
     <img
       src={src}
       alt=""
+      width={size === 'sm' ? 28 : 44}
+      height={size === 'sm' ? 28 : 44}
       className={size === 'sm' ? 'admin-user-avatar-sm' : 'admin-user-avatar'}
       loading="lazy"
+      decoding="async"
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
     />
@@ -322,8 +325,19 @@ export default function AdminMonitorPage() {
   useEffect(() => {
     const previousTitle = document.title;
     document.title = 'Admin Monitor | Dev profile';
+    const metaDesc = document.querySelector('meta[name="description"]');
+    const previousDesc = metaDesc ? metaDesc.getAttribute('content') : null;
+    if (metaDesc) {
+      metaDesc.setAttribute(
+        'content',
+        'Admin Monitor for Dev profile: live Discord server status, REAL CONFESS archive, and VIRCY AI network stability.'
+      );
+    }
     return () => {
       document.title = previousTitle;
+      if (metaDesc && previousDesc !== null) {
+        metaDesc.setAttribute('content', previousDesc);
+      }
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     };
   }, []);
@@ -456,12 +470,20 @@ export default function AdminMonitorPage() {
     let active = true;
     async function checkSession() {
       try {
-        const res = await fetch('/api/admin/session', {
-          method: 'GET',
-          credentials: 'same-origin',
-          cache: 'no-store'
-        });
-        const data = await res.json().catch(() => ({}));
+        let data = null;
+        if (typeof window !== 'undefined' && window.__adminSessionPromise) {
+          const prefetchedPromise = window.__adminSessionPromise;
+          delete window.__adminSessionPromise;
+          data = await prefetchedPromise;
+        }
+        if (!data) {
+          const res = await fetch('/api/admin/session', {
+            method: 'GET',
+            credentials: 'same-origin',
+            cache: 'no-store'
+          });
+          data = await res.json().catch(() => ({}));
+        }
         if (!active) return;
 
         if (data?.authenticated) {
@@ -659,7 +681,7 @@ export default function AdminMonitorPage() {
         <div className="admin-content admin-login-shell">
           <main className="admin-login-card" aria-labelledby="admin-login-heading">
             <div className="admin-login-brand">
-              <img src="/logo.png?v=2" alt="" className="admin-login-logo" />
+              <img src="/logo.webp?v=3" alt="" width={28} height={28} decoding="async" className="admin-login-logo" />
               <span style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 17 }}>
                 Dev profile
               </span>
@@ -731,7 +753,7 @@ export default function AdminMonitorPage() {
                 <IconArrowLeft size={15} />
                 Back to Public Site
               </a>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}>noindex</span>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}>Protected</span>
             </div>
           </main>
         </div>
@@ -779,7 +801,7 @@ export default function AdminMonitorPage() {
         {/* Desktop Sidebar */}
         <aside className="admin-sidebar" aria-label="Admin navigation">
           <div className="admin-sidebar-brand">
-            <img src="/logo.png?v=2" alt="" className="admin-login-logo" />
+            <img src="/logo.webp?v=3" alt="" width={28} height={28} decoding="async" className="admin-login-logo" />
             <div className="admin-sidebar-brand-text">
               <span className="admin-sidebar-brand-name">Dev profile</span>
               <span className="admin-sidebar-brand-sub">Private Admin</span>
@@ -856,7 +878,7 @@ export default function AdminMonitorPage() {
         <header className="admin-mobile-bar">
           <div className="admin-mobile-top">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <img src="/logo.png?v=2" alt="" className="admin-login-logo" />
+              <img src="/logo.webp?v=3" alt="" width={28} height={28} decoding="async" className="admin-login-logo" />
               <span style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 16 }}>
                 Admin
               </span>

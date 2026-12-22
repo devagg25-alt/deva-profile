@@ -6,9 +6,37 @@
   <link rel="icon" type="image/png" href="/favicon.png?v=2">
   <title>Dev profile | Deva Taufik Pratama</title>
   <meta name="description" content="Dev profile: Deva Taufik Pratama. Adapting fast and building whatever is needed.">
+  <meta name="theme-color" content="#05060A">
+  <meta property="og:title" content="Dev profile | Deva Taufik Pratama">
+  <meta property="og:description" content="Dev profile: Deva Taufik Pratama. Adapting fast and building whatever is needed.">
+  <meta property="og:type" content="website">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Spline+Sans:wght@400;500;600;700&family=Spline+Sans+Mono:wght@400;500;600&display=swap">
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Spline+Sans:wght@400;500;600&family=Spline+Sans+Mono:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Spline+Sans:wght@400;500;600&family=Spline+Sans+Mono:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Spline+Sans:wght@400;500;600&family=Spline+Sans+Mono:wght@400;500;600&display=swap"></noscript>
+  <script>
+    (function () {
+      var p = location.pathname || '/';
+      if (p === '/admin' || p.indexOf('/admin/') === 0) {
+        window.__adminSessionPromise = fetch('/api/admin/session', { credentials: 'same-origin', cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .catch(function () { return null; });
+      } else {
+        var link = document.createElement('link');
+        link.rel = 'preload';
+        link.as = 'image';
+        link.href = '/ghost-1.webp';
+        link.setAttribute('imagesrcset', '/ghost-1-sm.webp 664w, /ghost-1.webp 768w');
+        link.setAttribute('imagesizes', '(max-width: 680px) 92vw, 620px');
+        link.setAttribute('fetchpriority', 'high');
+        document.head.appendChild(link);
+        window.__portfolioPromise = fetch('/api/public/portfolio')
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .catch(function () { return null; });
+      }
+    })();
+  </script>
 </head>
 <body>
   <div id="root"></div>

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 
-const STAR_COUNT = 185;
+const STAR_COUNT_DESKTOP = 175;
+const STAR_COUNT_MOBILE = 80;
 const ANCHOR_COUNT = 4;
 
 const STAR_TINTS = [
@@ -11,9 +12,38 @@ const STAR_TINTS = [
   [188, 202, 235]
 ];
 
+function createHaloSprites() {
+  const sprites = {};
+  const size = 32;
+  const half = size / 2;
+  for (const tint of [
+    [242, 246, 255],
+    [206, 218, 246]
+  ]) {
+    const key = tint.join(',');
+    const off = document.createElement('canvas');
+    off.width = size;
+    off.height = size;
+    const octx = off.getContext('2d');
+    if (octx) {
+      const halo = octx.createRadialGradient(half, half, 0, half, half, half);
+      halo.addColorStop(0, `rgba(${tint[0]}, ${tint[1]}, ${tint[2]}, 0.34)`);
+      halo.addColorStop(0.28, `rgba(${tint[0]}, ${tint[1]}, ${tint[2]}, 0.10)`);
+      halo.addColorStop(1, `rgba(${tint[0]}, ${tint[1]}, ${tint[2]}, 0)`);
+      octx.fillStyle = halo;
+      octx.beginPath();
+      octx.arc(half, half, half, 0, Math.PI * 2);
+      octx.fill();
+    }
+    sprites[key] = off;
+  }
+  return sprites;
+}
+
 function createStars(width, height) {
+  const count = width <= 680 ? STAR_COUNT_MOBILE : STAR_COUNT_DESKTOP;
   const stars = [];
-  for (let i = 0; i < STAR_COUNT; i += 1) {
+  for (let i = 0; i < count; i += 1) {
     const depth = Math.random();
     const tint = STAR_TINTS[i % STAR_TINTS.length];
     stars.push({
@@ -58,91 +88,6 @@ function createStars(width, height) {
   return stars;
 }
 
-function buildNebulaCanvas(width, height) {
-  const off = document.createElement('canvas');
-  off.width = Math.max(1, Math.floor(width));
-  off.height = Math.max(1, Math.floor(height));
-  const ctx = off.getContext('2d');
-  if (!ctx) return off;
-
-  ctx.fillStyle = '#05060A';
-  ctx.fillRect(0, 0, off.width, off.height);
-
-  // Seamless diagonal Milky Way glow (scaled circular gradient fades to 0 on every edge)
-  ctx.save();
-  ctx.translate(off.width * 0.5, off.height * 0.48);
-  ctx.rotate(-0.44);
-
-  const bandLength = Math.max(off.width, off.height) * 1.15;
-  const bandHeight = Math.max(off.width, off.height) * 0.42;
-  ctx.scale(1, bandHeight / bandLength);
-  const bandGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, bandLength * 0.56);
-  bandGrad.addColorStop(0, 'rgba(155, 170, 215, 0.12)');
-  bandGrad.addColorStop(0.38, 'rgba(90, 108, 165, 0.075)');
-  bandGrad.addColorStop(0.72, 'rgba(55, 68, 112, 0.028)');
-  bandGrad.addColorStop(1, 'rgba(5, 6, 10, 0)');
-  ctx.fillStyle = bandGrad;
-  ctx.beginPath();
-  ctx.arc(0, 0, bandLength * 0.56, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // Secondary softer cross-cloud for organic depth (no hard clipping)
-  ctx.save();
-  ctx.translate(off.width * 0.56, off.height * 0.36);
-  ctx.rotate(-0.34);
-  const subLen = Math.max(off.width, off.height) * 0.9;
-  const subH = Math.max(off.width, off.height) * 0.28;
-  ctx.scale(1, subH / subLen);
-  const subGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, subLen * 0.52);
-  subGrad.addColorStop(0, 'rgba(215, 225, 250, 0.07)');
-  subGrad.addColorStop(0.48, 'rgba(145, 162, 210, 0.03)');
-  subGrad.addColorStop(1, 'rgba(5, 6, 10, 0)');
-  ctx.fillStyle = subGrad;
-  ctx.beginPath();
-  ctx.arc(0, 0, subLen * 0.52, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // Restrained monochrome/starlight-blue nebula clouds
-  const clouds = [
-    { x: 0.72, y: 0.22, r: 0.40, color: 'rgba(155, 170, 215, 0.095)' },
-    { x: 0.26, y: 0.62, r: 0.44, color: 'rgba(90, 108, 165, 0.075)' },
-    { x: 0.50, y: 0.44, r: 0.34, color: 'rgba(215, 225, 250, 0.055)' },
-    { x: 0.16, y: 0.20, r: 0.28, color: 'rgba(155, 170, 215, 0.05)' },
-    { x: 0.84, y: 0.78, r: 0.34, color: 'rgba(90, 108, 165, 0.055)' }
-  ];
-
-  const baseSpan = Math.max(off.width, off.height);
-  for (const cloud of clouds) {
-    const cx = off.width * cloud.x;
-    const cy = off.height * cloud.y;
-    const radius = baseSpan * cloud.r;
-    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
-    g.addColorStop(0, cloud.color);
-    g.addColorStop(0.55, 'rgba(90, 108, 165, 0.025)');
-    g.addColorStop(1, 'rgba(5, 6, 10, 0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, off.width, off.height);
-  }
-
-  // Soft edge vignette so edges melt cleanly into #05060A
-  const vignette = ctx.createRadialGradient(
-    off.width * 0.5,
-    off.height * 0.5,
-    baseSpan * 0.24,
-    off.width * 0.5,
-    off.height * 0.5,
-    baseSpan * 0.78
-  );
-  vignette.addColorStop(0, 'rgba(5, 6, 10, 0)');
-  vignette.addColorStop(1, 'rgba(5, 6, 10, 0.55)');
-  ctx.fillStyle = vignette;
-  ctx.fillRect(0, 0, off.width, off.height);
-
-  return off;
-}
-
 export default function GalaxyBackground({ paused = false }) {
   const canvasRef = useRef(null);
 
@@ -154,26 +99,35 @@ export default function GalaxyBackground({ paused = false }) {
 
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     let reducedMotion = motionQuery.matches;
-    let width = window.innerWidth;
-    let height = window.innerHeight;
-    let dpr = Math.min(window.devicePixelRatio || 1, 2);
-    let nebulaCanvas = buildNebulaCanvas(width, height);
-    let stars = createStars(width, height);
+    let width = 0;
+    let height = 0;
+    let isMobile = false;
+    let dpr = 1;
+    let stars = [];
+    let haloSprites = null;
+    let initialized = false;
+    let initRafId = null;
     let rafId = null;
+    let startTimerId = null;
+    let lastFrameTime = 0;
+    let animationUnlocked = false;
 
     const configureSize = () => {
       width = window.innerWidth;
       height = window.innerHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      isMobile = width <= 680;
+      dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
       canvas.width = Math.max(1, Math.floor(width * dpr));
       canvas.height = Math.max(1, Math.floor(height * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      nebulaCanvas = buildNebulaCanvas(width, height);
       stars = createStars(width, height);
+      if (!haloSprites) haloSprites = createHaloSprites();
+      initialized = true;
     };
 
     const drawFrame = (time, advance) => {
-      ctx.drawImage(nebulaCanvas, 0, 0, width, height);
+      if (!initialized) return;
+      ctx.clearRect(0, 0, width, height);
 
       for (let i = 0; i < stars.length; i += 1) {
         const star = stars[i];
@@ -191,23 +145,21 @@ export default function GalaxyBackground({ paused = false }) {
         );
         const [r, g, b] = star.tint;
 
-        if (star.anchor) {
+        if (star.anchor && haloSprites) {
           const haloRadius = star.radius * 6;
-          const halo = ctx.createRadialGradient(
-            star.x,
-            star.y,
-            0,
-            star.x,
-            star.y,
-            haloRadius
-          );
-          halo.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${alpha * 0.34})`);
-          halo.addColorStop(0.28, `rgba(${r}, ${g}, ${b}, ${alpha * 0.10})`);
-          halo.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
-          ctx.fillStyle = halo;
-          ctx.beginPath();
-          ctx.arc(star.x, star.y, haloRadius, 0, Math.PI * 2);
-          ctx.fill();
+          const sprite = haloSprites[`${r},${g},${b}`];
+          if (sprite) {
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.drawImage(
+              sprite,
+              star.x - haloRadius,
+              star.y - haloRadius,
+              haloRadius * 2,
+              haloRadius * 2
+            );
+            ctx.restore();
+          }
         }
 
         ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`;
@@ -218,6 +170,14 @@ export default function GalaxyBackground({ paused = false }) {
     };
 
     const stopLoop = () => {
+      if (initRafId !== null) {
+        window.cancelAnimationFrame(initRafId);
+        initRafId = null;
+      }
+      if (startTimerId !== null) {
+        window.clearTimeout(startTimerId);
+        startTimerId = null;
+      }
       if (rafId !== null) {
         window.cancelAnimationFrame(rafId);
         rafId = null;
@@ -231,19 +191,43 @@ export default function GalaxyBackground({ paused = false }) {
         rafId = null;
         return;
       }
+      if (isMobile && time - lastFrameTime < 33) {
+        rafId = window.requestAnimationFrame(tick);
+        return;
+      }
+      lastFrameTime = time;
       drawFrame(time, true);
       rafId = window.requestAnimationFrame(tick);
     };
 
+    const startDrift = () => {
+      animationUnlocked = true;
+      if (!initialized) {
+        configureSize();
+        drawFrame(window.performance.now(), false);
+      }
+      if (startTimerId !== null) {
+        window.clearTimeout(startTimerId);
+        startTimerId = null;
+      }
+      if (canAnimate() && rafId === null) {
+        lastFrameTime = window.performance.now();
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
     const syncLoop = () => {
       stopLoop();
+      if (!initialized) return;
       drawFrame(window.performance.now(), false);
-      if (canAnimate()) {
+      if (canAnimate() && animationUnlocked) {
+        lastFrameTime = window.performance.now();
         rafId = window.requestAnimationFrame(tick);
       }
     };
 
     const onResize = () => {
+      if (!initialized) return;
       configureSize();
       drawFrame(window.performance.now(), false);
     };
@@ -257,10 +241,26 @@ export default function GalaxyBackground({ paused = false }) {
       syncLoop();
     };
 
-    configureSize();
-    syncLoop();
+    const onUserInteract = () => {
+      startDrift();
+    };
+
+    initRafId = window.requestAnimationFrame(() => {
+      initRafId = null;
+      configureSize();
+      drawFrame(window.performance.now(), false);
+      if (canAnimate()) {
+        startTimerId = window.setTimeout(() => {
+          startTimerId = null;
+          startDrift();
+        }, 1500);
+      }
+    });
 
     window.addEventListener('resize', onResize, { passive: true });
+    window.addEventListener('scroll', onUserInteract, { passive: true, once: true });
+    window.addEventListener('pointermove', onUserInteract, { passive: true, once: true });
+    window.addEventListener('touchstart', onUserInteract, { passive: true, once: true });
     document.addEventListener('visibilitychange', onVisibility);
     if (motionQuery.addEventListener) {
       motionQuery.addEventListener('change', onMotionChange);
@@ -271,6 +271,9 @@ export default function GalaxyBackground({ paused = false }) {
     return () => {
       stopLoop();
       window.removeEventListener('resize', onResize);
+      window.removeEventListener('scroll', onUserInteract);
+      window.removeEventListener('pointermove', onUserInteract);
+      window.removeEventListener('touchstart', onUserInteract);
       document.removeEventListener('visibilitychange', onVisibility);
       if (motionQuery.removeEventListener) {
         motionQuery.removeEventListener('change', onMotionChange);

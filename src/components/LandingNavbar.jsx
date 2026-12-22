@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { IconMenu, IconClose, IconRefresh, IconCheck } from './Icons.jsx';
 
 const NAV_ITEMS = [
@@ -22,10 +22,11 @@ export default function LandingNavbar({
   const progressRef = useRef(null);
 
   const updatePill = useCallback(() => {
+    if (typeof window !== 'undefined' && window.innerWidth <= 680) return;
     const container = navContainerRef.current;
     const pill = pillRef.current;
     const activeEl = linkRefs.current[activeSection];
-    if (!container || !pill || !activeEl) return;
+    if (!container || !pill || !activeEl || container.offsetParent === null) return;
 
     const cRect = container.getBoundingClientRect();
     const aRect = activeEl.getBoundingClientRect();
@@ -36,8 +37,9 @@ export default function LandingNavbar({
     pill.style.opacity = '1';
   }, [activeSection]);
 
-  useLayoutEffect(() => {
-    updatePill();
+  useEffect(() => {
+    const id = window.requestAnimationFrame(updatePill);
+    return () => window.cancelAnimationFrame(id);
   }, [updatePill]);
 
   useEffect(() => {
@@ -64,7 +66,7 @@ export default function LandingNavbar({
         rafId = window.requestAnimationFrame(writeProgress);
       }
     };
-    writeProgress();
+    if (window.scrollY > 0) writeProgress();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll, { passive: true });
     return () => {
@@ -100,7 +102,7 @@ export default function LandingNavbar({
     <header className="site-header">
       <div className="container nav-bar">
         <a href="#overview" className="brand-mark" aria-label="Dev profile home">
-          <img src="/logo.png?v=2" alt="" className="brand-logo" />
+          <img src="/logo.webp?v=3" alt="" width={28} height={28} decoding="async" className="brand-logo" />
           <span>Dev profile</span>
         </a>
 

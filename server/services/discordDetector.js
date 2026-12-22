@@ -66,26 +66,26 @@ const CHANNEL_TYPE_MAP = {
 function buildAvatarUrl(user) {
   if (!user || !user.id) return null;
   if (user.avatar) {
-    const ext = user.avatar.startsWith('a_') ? 'gif' : 'png';
-    return `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.${ext}?size=256`;
+    const ext = user.avatar.startsWith('a_') ? 'gif' : 'webp';
+    return `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.${ext}?size=128`;
   }
   return null;
 }
 
 function buildGuildIconUrl(guild) {
   if (!guild || !guild.id || !guild.icon) return null;
-  const ext = guild.icon.startsWith('a_') ? 'gif' : 'png';
-  return `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.${ext}?size=512`;
+  const ext = guild.icon.startsWith('a_') ? 'gif' : 'webp';
+  return `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.${ext}?size=128`;
 }
 
 function buildGuildBannerUrl(guild) {
   if (!guild || !guild.id) return null;
   if (guild.banner) {
-    const ext = guild.banner.startsWith('a_') ? 'gif' : 'png';
-    return `https://cdn.discordapp.com/banners/${guild.id}/${guild.banner}.${ext}?size=1024`;
+    const ext = guild.banner.startsWith('a_') ? 'gif' : 'webp';
+    return `https://cdn.discordapp.com/banners/${guild.id}/${guild.banner}.${ext}?size=512`;
   }
   if (guild.splash) {
-    return `https://cdn.discordapp.com/splashes/${guild.id}/${guild.splash}.png?size=1024`;
+    return `https://cdn.discordapp.com/splashes/${guild.id}/${guild.splash}.webp?size=512`;
   }
   return null;
 }

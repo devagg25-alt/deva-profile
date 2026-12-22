@@ -1,0 +1,19 @@
+# Dev profile
+
+> Personal profile of Deva Taufik Pratama. Adapting fast and building whatever is needed across Discord communities, custom Discord bots, and Roblox systems.
+
+## Managed Discord Communities
+- Active Discord communities managed and moderated by Deva Taufik Pratama, with live member counts, online counts, and invite links displayed on the main page.
+
+## Custom Discord Bots
+- **PosRondaBot**: Generates clean, ready-to-share community member ID cards.
+- **VIRCY AI**: Voice AI companion and music bot that joins Discord voice channels, remembers conversations, reacts to images, and plays music queues.
+- **REAL CONFESS**: Anonymous confession box supporting text confessions, replies, polls, song dedications, and Guess Who mini-games with private web-based moderation.
+
+## Roblox Systems
+- **Roblox Audio Studio Uploader** (Windows & Android): Batch audio uploader with speed, volume safety, preview player, duplicate protection, and queue auto-renaming.
+- **Roblox Security Lab** (Windows Desktop): Authorized defensive game security and audit workbench across 15 built-in modules.
+
+## Public Contact
+- Email: devagg25@gmail.com
+- WhatsApp: https://wa.me/6283164415263
