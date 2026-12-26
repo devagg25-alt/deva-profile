@@ -113,10 +113,8 @@ export default function LandingPage() {
   const [motionPaused, setMotionPaused] = useState(false);
   const [activeSection, setActiveSection] = useState('now');
   const [expandedItemId, setExpandedItemId] = useState(null);
-  const [emailCopied, setEmailCopied] = useState(false);
   const [discordCopied, setDiscordCopied] = useState(false);
 
-  const copyTimerRef = useRef(null);
   const discordCopyTimerRef = useRef(null);
 
   const loadPortfolio = useCallback(async ({ manual = false } = {}) => {
@@ -147,7 +145,6 @@ export default function LandingPage() {
   useEffect(() => {
     loadPortfolio({ manual: false });
     return () => {
-      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
       if (discordCopyTimerRef.current) window.clearTimeout(discordCopyTimerRef.current);
     };
   }, [loadPortfolio]);
@@ -198,16 +195,12 @@ export default function LandingPage() {
   const discordAccount = portfolio?.profile?.discord || null;
   const discordDisplay = discordAccount || {
     username: 'bivolax',
-    displayName: 'Deva Pratama',
+    displayName: 'Bivolax',
     avatarUrl: null,
     clanTag: null,
     clanBadgeUrl: null,
     profileUrl: 'https://discord.com/users/740221383925039164'
   };
-  const contactLinks = portfolio?.profile?.contactLinks || [
-    { label: 'devagg25@gmail.com', url: 'mailto:devagg25@gmail.com', external: false },
-    { label: 'WhatsApp: 083164415263', url: 'https://wa.me/6283164415263', external: true }
-  ];
 
   const latelyItems = useMemo(() => {
     const botItems = bots.map((bot) => {
@@ -279,28 +272,6 @@ export default function LandingPage() {
     return () => observer.disconnect();
   }, [loading, servers.length, latelyItems.length]);
 
-  const handleCopyEmail = useCallback(async (email) => {
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(email);
-      } else {
-        const input = document.createElement('textarea');
-        input.value = email;
-        input.style.position = 'fixed';
-        input.style.opacity = '0';
-        document.body.appendChild(input);
-        input.select();
-        document.execCommand('copy');
-        document.body.removeChild(input);
-      }
-      setEmailCopied(true);
-      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = window.setTimeout(() => {
-        setEmailCopied(false);
-      }, 1800);
-    } catch {}
-  }, []);
-
   const handleCopyDiscord = useCallback(async (username) => {
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -342,7 +313,7 @@ export default function LandingPage() {
           <section className="sheet sheet-hero" id="now">
             <div className="container hero-center">
               <h1 className="hero-title">
-                Deva Pratama.
+                Bivolax.
               </h1>
               <p className="hero-lead">
                 A quiet note on the communities I help run and a few things I have been working on lately.
@@ -701,41 +672,18 @@ export default function LandingPage() {
               <div className="container quiet-footer-bar">
                 <div className="footer-owner-wrap">
                   <img src="/logo.webp?v=3" alt="" width={20} height={20} loading="lazy" decoding="async" className="footer-logo" />
-                  <span className="footer-owner">Deva Taufik Pratama</span>
+                  <span className="footer-owner">Bivolax</span>
                 </div>
 
                 <div className="contact-inline" aria-label="Contact links">
-                  {contactLinks.map(link => {
-                    const isEmail = typeof link.url === 'string' && link.url.startsWith('mailto:');
-                    if (isEmail) {
-                      return (
-                        <div key={link.label} className="email-copy-group">
-                          <a href={link.url} className="contact-link">
-                            {link.label}
-                          </a>
-                          <button
-                            type="button"
-                            className={`btn-copy-email ${emailCopied ? 'is-copied' : ''}`}
-                            aria-label={emailCopied ? 'Email copied' : 'Copy email address'}
-                            onClick={() => handleCopyEmail(link.label)}
-                          >
-                            {emailCopied ? <IconCheck size={13} /> : <IconCopy size={13} />}
-                            <span>{emailCopied ? 'Copied' : 'Copy'}</span>
-                          </button>
-                        </div>
-                      );
-                    }
-                    return (
-                      <a
-                        key={link.label}
-                        href={link.url}
-                        className="contact-link"
-                        {...(link.external ? { target: '_blank', rel: 'noreferrer' } : {})}
-                      >
-                        {link.label}
-                      </a>
-                    );
-                  })}
+                  <a
+                    href={discordDisplay.profileUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="contact-link"
+                  >
+                    @{discordDisplay.username} on Discord
+                  </a>
                 </div>
 
                 <button
@@ -748,7 +696,7 @@ export default function LandingPage() {
                   <span>{motionPaused ? 'Play Motion' : 'Pause Motion'}</span>
                 </button>
               </div>
-              <div className="footer-wordmark" aria-hidden="true">DEVA PRATAMA</div>
+              <div className="footer-wordmark" aria-hidden="true">BIVOLAX</div>
             </footer>
           </section>
         </main>

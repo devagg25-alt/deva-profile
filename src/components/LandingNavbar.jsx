@@ -89,9 +89,9 @@ export default function LandingNavbar({ activeSection = 'now' }) {
   return (
     <header className="site-header">
       <div className="container nav-bar">
-        <a href="#now" className="brand-mark" aria-label="Deva home">
+        <a href="#now" className="brand-mark" aria-label="Bivolax home">
           <img src="/logo.webp?v=3" alt="" width={28} height={28} decoding="async" className="brand-logo" />
-          <span>Deva</span>
+          <span>Bivolax</span>
         </a>
 
         <nav ref={navContainerRef} className="nav-links" aria-label="Primary navigation">

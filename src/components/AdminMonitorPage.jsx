@@ -324,13 +324,13 @@ export default function AdminMonitorPage() {
 
   useEffect(() => {
     const previousTitle = document.title;
-    document.title = 'Bot Command | Deva Ops';
+    document.title = 'Bot Command | Bivolax Ops';
     const metaDesc = document.querySelector('meta[name="description"]');
     const previousDesc = metaDesc ? metaDesc.getAttribute('content') : null;
     if (metaDesc) {
       metaDesc.setAttribute(
         'content',
-        'Deva Ops Bot Command: central web console for custom Discord bots, REAL CONFESS archive, and VIRCY AI network stability.'
+        'Bivolax Ops Bot Command: central web console for custom Discord bots, REAL CONFESS archive, and VIRCY AI network stability.'
       );
     }
     return () => {
@@ -683,7 +683,7 @@ export default function AdminMonitorPage() {
             <div className="admin-login-brand">
               <img src="/logo.webp?v=3" alt="" width={28} height={28} decoding="async" className="admin-login-logo" />
               <span style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 17 }}>
-                Deva Ops
+                Bivolax Ops
               </span>
               <span className="admin-badge-private" style={{ marginLeft: 'auto' }}>
                 <IconLock size={12} />
@@ -803,7 +803,7 @@ export default function AdminMonitorPage() {
           <div className="admin-sidebar-brand">
             <img src="/logo.webp?v=3" alt="" width={28} height={28} decoding="async" className="admin-login-logo" />
             <div className="admin-sidebar-brand-text">
-              <span className="admin-sidebar-brand-name">Deva Ops</span>
+              <span className="admin-sidebar-brand-name">Bivolax Ops</span>
               <span className="admin-sidebar-brand-sub">Bot Command</span>
             </div>
           </div>
@@ -880,7 +880,7 @@ export default function AdminMonitorPage() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <img src="/logo.webp?v=3" alt="" width={28} height={28} decoding="async" className="admin-login-logo" />
               <span style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 16 }}>
-                Deva Ops
+                Bivolax Ops
               </span>
               <span className="admin-badge-private">Live</span>
             </div>

@@ -1716,7 +1716,7 @@ function buildStatText(botId, metrics) {
   if (botId === 'posronda-bot') {
     return 'Custom member ID cards';
   }
-  return 'Built by Deva';
+  return 'Custom Discord Bot';
 }
 
 function jsonResponse(body, status = 200, extraHeaders = {}) {
@@ -2070,7 +2070,7 @@ async function detectLiveDiscordPortfolio(env) {
         tag: db.tag || null,
         avatarUrl: db.avatarUrl || null,
         role: meta?.role || 'Custom Discord Bot',
-        creator: 'Deva Taufik Pratama'
+        creator: 'Bivolax'
       };
     })
   }));
@@ -2093,7 +2093,7 @@ async function detectLiveDiscordPortfolio(env) {
         description: meta.description,
         highlights: meta.highlights,
         statText: buildStatText(meta.id, metricsFallback),
-        creator: 'Deva Taufik Pratama'
+        creator: 'Bivolax'
       };
     });
 
@@ -2116,7 +2116,7 @@ async function detectLiveDiscordPortfolio(env) {
         uploadedTracks > 0
           ? `${uploadedTracks.toLocaleString('en-US')}+ tracks processed`
           : 'Batch studio workflow',
-      creator: 'Deva Taufik Pratama'
+      creator: 'Bivolax'
     },
     {
       id: 'roblox-security-lab',
@@ -2132,7 +2132,7 @@ async function detectLiveDiscordPortfolio(env) {
       ],
       statusLabel: 'Authorized Defensive Audits',
       statText: '15 security modules',
-      creator: 'Deva Taufik Pratama'
+      creator: 'Bivolax'
     }
   ];
 
@@ -2151,7 +2151,7 @@ async function detectLiveDiscordPortfolio(env) {
   const discordProfile = {
     id: ownerData?.id || OWNER_DISCORD_ID,
     username: ownerData?.username || 'bivolax',
-    displayName: ownerData?.global_name || ownerData?.username || 'Deva Pratama',
+    displayName: ownerData?.global_name || ownerData?.username || 'Bivolax',
     avatarUrl: ownerData ? buildAvatarUrl(ownerData) || defaultDiscordAvatarUrl(ownerData.id) : null,
     clanTag,
     clanBadgeUrl,
@@ -2160,13 +2160,12 @@ async function detectLiveDiscordPortfolio(env) {
 
   const payload = {
     profile: {
-      name: 'Deva Taufik Pratama',
-      handle: 'Deva Pratama',
+      name: 'Bivolax',
+      handle: 'Bivolax',
       location: 'Indonesia',
       discord: discordProfile,
       contactLinks: [
-        { label: 'devagg25@gmail.com', url: 'mailto:devagg25@gmail.com', external: false },
-        { label: 'WhatsApp: 083164415263', url: 'https://wa.me/6283164415263', external: true }
+        { label: 'Discord: @bivolax', url: 'https://discord.com/users/740221383925039164', external: true }
       ]
     },
     summary: {
@@ -2264,7 +2263,7 @@ export default {
         );
         const authenticated = configured ? await isAdminAuthenticated(request, env) : false;
         return adminJsonResponse(
-          authenticated ? { authenticated: true, user: 'Deva' } : { authenticated: false, configured }
+          authenticated ? { authenticated: true, user: 'Bivolax' } : { authenticated: false, configured }
         );
       }
 

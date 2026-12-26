@@ -44,7 +44,7 @@ function buildStatText(botId, telemetry) {
   if (botId === 'posronda-bot') {
     return 'Custom member ID cards';
   }
-  return 'Built by Deva';
+  return 'Custom Discord Bot';
 }
 
 // ==================== OPEN PUBLIC SHOWCASE API ====================
@@ -92,7 +92,7 @@ app.get('/api/public/portfolio', async (req, res) => {
           tag: db.tag || null,
           avatarUrl: db.avatarUrl || null,
           role: meta?.publicRole || meta?.role || 'Custom Discord Bot',
-          creator: 'Deva Taufik Pratama'
+          creator: 'Bivolax'
         };
       })
     }));
@@ -115,7 +115,7 @@ app.get('/api/public/portfolio', async (req, res) => {
           description: meta.publicDescription || meta.description,
           highlights: meta.publicHighlights || meta.features.slice(0, 3),
           statText: buildStatText(meta.id, telemetry),
-          creator: 'Deva Taufik Pratama'
+          creator: 'Bivolax'
         };
       });
 
@@ -137,7 +137,7 @@ app.get('/api/public/portfolio', async (req, res) => {
         statText: uploadedTracks > 0
           ? `${uploadedTracks.toLocaleString('en-US')}+ tracks processed`
           : 'Batch studio workflow',
-        creator: 'Deva Taufik Pratama'
+        creator: 'Bivolax'
       },
       {
         id: 'roblox-security-lab',
@@ -153,7 +153,7 @@ app.get('/api/public/portfolio', async (req, res) => {
         ],
         statusLabel: 'Authorized Defensive Audits',
         statText: '15 security modules',
-        creator: 'Deva Taufik Pratama'
+        creator: 'Bivolax'
       }
     ];
 
@@ -164,12 +164,11 @@ app.get('/api/public/portfolio', async (req, res) => {
 
     return res.json({
       profile: {
-        name: 'Deva Taufik Pratama',
-        handle: 'Deva Profile',
+        name: 'Bivolax',
+        handle: 'Bivolax',
         location: 'Indonesia',
         contactLinks: [
-          { label: 'devagg25@gmail.com', url: 'mailto:devagg25@gmail.com', external: false },
-          { label: 'WhatsApp: 083164415263', url: 'https://wa.me/6283164415263', external: true }
+          { label: 'Discord: @bivolax', url: 'https://discord.com/users/740221383925039164', external: true }
         ]
       },
       summary: {
