@@ -43,6 +43,18 @@ function formatNum(value) {
   return value.toLocaleString('en-US');
 }
 
+function formatMonthYear(iso) {
+  if (!iso) return 'Aug 2020';
+  try {
+    return new Date(iso).toLocaleDateString('en-US', {
+      month: 'short',
+      year: 'numeric'
+    });
+  } catch {
+    return 'Aug 2020';
+  }
+}
+
 function getInitials(name) {
   if (!name || typeof name !== 'string') return 'DS';
   const asciiParts = name
@@ -197,6 +209,9 @@ export default function LandingPage() {
     username: 'bivolax',
     displayName: 'Bivolax',
     avatarUrl: null,
+    bannerUrl: null,
+    bannerColor: null,
+    createdAt: '2020-08-05T00:00:00.000Z',
     clanTag: null,
     clanBadgeUrl: null,
     profileUrl: 'https://discord.com/users/740221383925039164'
@@ -309,61 +324,110 @@ export default function LandingPage() {
         <LandingNavbar activeSection={activeSection} />
 
         <main id="main-content">
-          {/* Sheet 1: Quiet Personal Intro */}
+          {/* Sheet 1: Full Discord Profile Card */}
           <section className="sheet sheet-hero" id="now">
             <div className="container hero-center">
-              <h1 className="hero-title">
-                Bivolax.
-              </h1>
-              <p className="hero-lead">
-                A quiet note on the communities I help run and a few things I have been working on lately.
-              </p>
-
-              <div className="hero-ctas">
-                <a href="#communities" className="btn btn-primary">
-                  Communities
-                </a>
-                <a href="#lately" className="btn btn-glass">
-                  What I've been up to
-                </a>
-              </div>
-
-              <div
-                className="discord-card glass-card-interactive"
-                aria-label="Discord account"
+              <article
+                className="discord-profile-card glass-card-interactive"
+                aria-label="Discord profile"
                 onPointerMove={handleCardPointerMove}
                 onPointerLeave={handleCardPointerLeave}
               >
                 <span className="glass-sheen" aria-hidden="true" />
                 {loading && !discordAccount ? (
-                  <div className="discord-card-skeleton" role="status" aria-label="Loading Discord account">
-                    <span className="discord-skel-avatar" aria-hidden="true" />
-                    <span className="discord-skel-lines" aria-hidden="true">
-                      <span className="discord-skel-line discord-skel-line-lg" />
-                      <span className="discord-skel-line discord-skel-line-sm" />
-                    </span>
+                  <div className="dp-skeleton" role="status" aria-label="Loading Discord profile">
+                    <div className="dp-banner dp-skel-banner" aria-hidden="true" />
+                    <div className="dp-body">
+                      <div className="dp-avatar-row">
+                        <span className="dp-skel-avatar" aria-hidden="true" />
+                      </div>
+                      <span className="discord-skel-line discord-skel-line-lg" aria-hidden="true" />
+                      <span className="discord-skel-line discord-skel-line-sm" aria-hidden="true" />
+                      <div className="dp-meta-strip" aria-hidden="true">
+                        <span className="discord-skel-line" />
+                        <span className="discord-skel-line" />
+                        <span className="discord-skel-line" />
+                      </div>
+                    </div>
                   </div>
                 ) : (
                   <>
-                    <div className="discord-card-left">
-                      <div className="discord-avatar-wrap">
-                        <AvatarImage
-                          src={discordDisplay.avatarUrl}
-                          name={discordDisplay.displayName}
-                          width={48}
-                          height={48}
+                    <div
+                      className="dp-banner"
+                      style={
+                        !discordDisplay.bannerUrl && discordDisplay.bannerColor
+                          ? { backgroundColor: discordDisplay.bannerColor }
+                          : undefined
+                      }
+                      aria-hidden="true"
+                    >
+                      {discordDisplay.bannerUrl ? (
+                        <img
+                          src={discordDisplay.bannerUrl}
+                          alt=""
+                          width={520}
+                          height={112}
                           loading="eager"
-                          className="discord-card-avatar"
-                          fallbackClassName="discord-card-avatar bot-avatar-fallback"
+                          decoding="async"
+                          className="dp-banner-img"
+                          referrerPolicy="no-referrer"
                         />
-                        <span className="discord-corner-badge" aria-hidden="true">
-                          <IconDiscord size={11} />
-                        </span>
+                      ) : discordDisplay.avatarUrl ? (
+                        <img
+                          src={discordDisplay.avatarUrl}
+                          alt=""
+                          width={256}
+                          height={256}
+                          loading="eager"
+                          decoding="async"
+                          className="dp-banner-blur"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : null}
+                      <div className="dp-banner-shade" />
+                    </div>
+
+                    <div className="dp-body">
+                      <div className="dp-avatar-row">
+                        <div className="dp-avatar-wrap">
+                          <AvatarImage
+                            src={discordDisplay.avatarUrl}
+                            name={discordDisplay.displayName}
+                            width={84}
+                            height={84}
+                            loading="eager"
+                            className="dp-avatar"
+                            fallbackClassName="dp-avatar bot-avatar-fallback"
+                          />
+                          <span className="dp-corner-badge" aria-hidden="true">
+                            <IconDiscord size={13} />
+                          </span>
+                        </div>
+
+                        <div className="dp-actions">
+                          <button
+                            type="button"
+                            className={`btn-discord-action ${discordCopied ? 'is-copied' : ''}`}
+                            aria-label={discordCopied ? 'Discord username copied' : 'Copy Discord username'}
+                            onClick={() => handleCopyDiscord(discordDisplay.username)}
+                          >
+                            {discordCopied ? <IconCheck size={14} /> : <IconCopy size={14} />}
+                            <span>{discordCopied ? 'Copied' : 'Copy'}</span>
+                          </button>
+                          <a
+                            href={discordDisplay.profileUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn-discord-action btn-discord-open"
+                          >
+                            Open Discord
+                          </a>
+                        </div>
                       </div>
 
-                      <div className="discord-card-meta">
-                        <div className="discord-card-name-row">
-                          <span className="discord-card-name">{discordDisplay.displayName}</span>
+                      <div className="dp-identity">
+                        <div className="dp-name-row">
+                          <h1 className="dp-name">{discordDisplay.displayName}</h1>
                           {discordDisplay.clanTag ? (
                             <span className="discord-clan-pill">
                               {discordDisplay.clanBadgeUrl ? (
@@ -382,34 +446,33 @@ export default function LandingPage() {
                             </span>
                           ) : null}
                         </div>
-                        <div className="discord-card-handle">
+                        <div className="dp-handle">
                           @{discordDisplay.username} <span className="discord-handle-dot" aria-hidden="true">·</span> Discord
                         </div>
                       </div>
-                    </div>
 
-                    <div className="discord-card-actions">
-                      <button
-                        type="button"
-                        className={`btn-discord-action ${discordCopied ? 'is-copied' : ''}`}
-                        aria-label={discordCopied ? 'Discord username copied' : 'Copy Discord username'}
-                        onClick={() => handleCopyDiscord(discordDisplay.username)}
-                      >
-                        {discordCopied ? <IconCheck size={14} /> : <IconCopy size={14} />}
-                        <span>{discordCopied ? 'Copied' : 'Copy'}</span>
-                      </button>
-                      <a
-                        href={discordDisplay.profileUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="btn-discord-action btn-discord-open"
-                      >
-                        Open
-                      </a>
+                      <div className="dp-meta-strip">
+                        <div className="dp-meta-item">
+                          <span className="dp-meta-label">Member Since</span>
+                          <span className="dp-meta-value tabular">{formatMonthYear(discordDisplay.createdAt)}</span>
+                        </div>
+                        {discordDisplay.clanTag ? (
+                          <div className="dp-meta-item">
+                            <span className="dp-meta-label">Primary Guild</span>
+                            <span className="dp-meta-value">{discordDisplay.clanTag}</span>
+                          </div>
+                        ) : null}
+                        <a href="#communities" className="dp-meta-item dp-meta-link">
+                          <span className="dp-meta-label">Communities</span>
+                          <span className="dp-meta-value tabular">
+                            {servers.length > 0 ? `${servers.length} active` : 'View list'}
+                          </span>
+                        </a>
+                      </div>
                     </div>
                   </>
                 )}
-              </div>
+              </article>
 
               {error ? (
                 <div className="telemetry-error" role="alert">

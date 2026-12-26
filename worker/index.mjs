@@ -2143,19 +2143,37 @@ async function detectLiveDiscordPortfolio(env) {
   const scannedAt = new Date().toISOString();
 
   const ownerData = ownerRes?.ok && ownerRes.data?.id ? ownerRes.data : null;
+  const ownerId = ownerData?.id || OWNER_DISCORD_ID;
   const clanTag = ownerData?.clan?.identity_enabled && ownerData?.clan?.tag ? ownerData.clan.tag : null;
   const clanBadgeUrl =
     clanTag && ownerData?.clan?.identity_guild_id && ownerData?.clan?.badge
       ? `https://cdn.discordapp.com/clan-badges/${ownerData.clan.identity_guild_id}/${ownerData.clan.badge}.png?size=32`
       : null;
+  const ownerAvatarUrl = ownerData
+    ? ownerData.avatar
+      ? `https://cdn.discordapp.com/avatars/${ownerData.id}/${ownerData.avatar}.${String(ownerData.avatar).startsWith('a_') ? 'gif' : 'webp'}?size=256`
+      : defaultDiscordAvatarUrl(ownerData.id)
+    : null;
+  const ownerBannerUrl = ownerData?.banner
+    ? `https://cdn.discordapp.com/banners/${ownerData.id}/${ownerData.banner}.${String(ownerData.banner).startsWith('a_') ? 'gif' : 'webp'}?size=512`
+    : null;
+  let ownerCreatedAt = null;
+  try {
+    const discordEpoch = 1420070400000n;
+    const ms = Number((BigInt(ownerId) >> 22n) + discordEpoch);
+    if (Number.isFinite(ms) && ms > 0) ownerCreatedAt = new Date(ms).toISOString();
+  } catch {}
   const discordProfile = {
-    id: ownerData?.id || OWNER_DISCORD_ID,
+    id: ownerId,
     username: ownerData?.username || 'bivolax',
     displayName: ownerData?.global_name || ownerData?.username || 'Bivolax',
-    avatarUrl: ownerData ? buildAvatarUrl(ownerData) || defaultDiscordAvatarUrl(ownerData.id) : null,
+    avatarUrl: ownerAvatarUrl,
+    bannerUrl: ownerBannerUrl,
+    bannerColor: ownerData?.banner_color || null,
+    createdAt: ownerCreatedAt,
     clanTag,
     clanBadgeUrl,
-    profileUrl: `https://discord.com/users/${ownerData?.id || OWNER_DISCORD_ID}`
+    profileUrl: `https://discord.com/users/${ownerId}`
   };
 
   const payload = {
